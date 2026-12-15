@@ -1,0 +1,12 @@
+{
+  "name": "travel-plan",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.4"
+  }
+}

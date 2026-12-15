@@ -1,0 +1,10 @@
+node_modules/
+.netlify/
+.openai/
+.local/
+.playwright-cli/
+output/playwright/
+.env
+.env.local
+.env.*
+!.env.example

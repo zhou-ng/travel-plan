@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174d59">
+  <title>travel plan</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="refinements.css">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <script src="vendor/leaflet/leaflet.js" defer></script>
+  <script src="weather.js" defer></script>
+  <script src="section-order.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-grip" viewBox="0 0 20 24"><g fill="currentColor" stroke="none"><circle cx="6" cy="5" r="1.9"/><circle cx="14" cy="5" r="1.9"/><circle cx="6" cy="12" r="1.9"/><circle cx="14" cy="12" r="1.9"/><circle cx="6" cy="19" r="1.9"/><circle cx="14" cy="19" r="1.9"/></g></symbol>
+  <symbol id="i-wx-sun" viewBox="0 0 24 24"><g stroke="#b97619"><circle cx="12" cy="12" r="5" fill="#ffe2a0"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></symbol>
+  <symbol id="i-wx-cloud" viewBox="0 0 24 24"><path fill="#fff" d="M7 18a5 5 0 1 1 0-10 6.5 6.5 0 0 1 12 2 4 4 0 0 1-1 8Z"/></symbol>
+  <symbol id="i-wx-partly" viewBox="0 0 24 24"><g stroke="#b97619"><circle cx="9" cy="9" r="4" fill="#ffe2a0"/><path d="M9 1v1M1 9h1M3 3l1 1m10 0 1-1"/></g><path fill="#fff" d="M8 21a4 4 0 1 1 1-8 5.5 5.5 0 0 1 10 1 3.5 3.5 0 0 1 0 7Z"/></symbol>
+  <symbol id="i-wx-rain" viewBox="0 0 24 24"><path d="M6 14a4 4 0 1 1 1-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 0 7M8 16l-2 4m7-4-3 6m8-6-2 4"/></symbol>
+  <symbol id="i-wx-storm" viewBox="0 0 24 24"><path d="M6 15a4 4 0 1 1 1-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 0 7M13 10l-4 6h5l-4 6"/></symbol>
+  <symbol id="i-wx-fog" viewBox="0 0 24 24"><path d="M4 6h12M8 10h13M3 14h15M7 18h14"/></symbol>
+  <symbol id="i-wx-snow" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M4 17 20 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-2-1-4m13 6-4-2 1-4M4 13l4 2-1 4m13-6-4 2 1 4"/></symbol>
+  <symbol id="i-wx-drop" viewBox="0 0 24 24"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/><path d="M9 15q0 2 2 3"/></symbol>
+  <symbol id="i-wx-wind" viewBox="0 0 24 24"><path d="M3 8h8a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="m3 21 9-7m-8-7 6 2 8-7 2 2-7 8 2 6-3 3-3-8-6-3z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9V5a2 2 0 0 1 2-2h13m-1 10h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20H4v-4ZM14 6l4 4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16m-13 0 1 13h8l1-13M9 7V4h6v3m-5 4v6m4-6v6"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="19" r="2"/><path d="m8 11 8-5M8 13l8 5"/></symbol>
+</svg>
+<header class="topbar"><div class="wrap topbar-inner"><a href="#top" class="brand">travel plan</a><nav><a href="#flights">航班</a><a href="#tasks">出发准备</a><a href="#notices">注意事项</a><a href="#map">行程地图</a><a href="#days">每日行程</a></nav></div></header>
+<main class="wrap" id="top">
+  <div class="offline-notice" id="offlineNotice" role="status" aria-live="polite" hidden><div><strong>离线副本</strong><span id="offlineNoticeText"></span></div><button type="button" id="retryOffline">重试连接</button></div>
+  <section class="hero">
+    <div class="hero-copy"><h1 id="tripTitle">旅行计划</h1><div class="hero-actions"><button class="button light" data-kind="trip" data-action="edit" aria-label="编辑旅行信息"><svg><use href="#i-edit"/></svg><span class="action-long">编辑旅行信息</span><span class="action-short" aria-hidden="true">编辑</span></button><a class="button outline-light" href="#days" aria-label="查看每日行程"><svg><use href="#i-calendar"/></svg><span class="action-long">查看每日行程</span><span class="action-short" aria-hidden="true">行程</span></a><button class="button outline-light" type="button" id="shareButton" aria-label="分享行程"><svg><use href="#i-share"/></svg><span class="action-long">分享行程</span><span class="action-short" aria-hidden="true">分享</span></button></div><div class="hero-facts"><div><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>旅行日期</span><strong id="tripDates"></strong></div><div><svg aria-hidden="true"><use href="#i-pin"/></svg><span>目的地</span><strong id="tripDestination"></strong></div><div><svg aria-hidden="true"><use href="#i-wallet"/></svg><span>已记支出</span><strong id="totalSummary"></strong></div></div><p class="share-sync-status" id="shareSyncStatus" role="status" aria-live="polite" hidden></p></div>
+  </section>
+
+  <section class="section" id="flights" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="flights" aria-expanded="false" aria-controls="flightList"><span>航班</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="flight" data-action="add"><svg><use href="#i-plus"/></svg>添加航段</button></div><div hidden id="flightList" class="flight-grid"></div></section>
+
+  <section class="section" id="tasks" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="tasks" aria-expanded="false" aria-controls="taskList"><span>出发准备</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="task" data-action="add"><svg><use href="#i-plus"/></svg>添加事项</button></div><div hidden id="taskList" class="task-list"></div></section>
+
+  <section class="section" id="notices" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="notices" aria-expanded="false" aria-controls="noticePanel"><span>注意事项</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="notice" data-action="add"><svg><use href="#i-plus"/></svg>添加注意事项</button></div><div hidden id="noticePanel"><div id="noticeList" class="notice-list"></div></div></section>
+
+  <section class="section" id="map"><div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span></div><div class="map-toolbar" id="mapToolbar" hidden><button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button><div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div></div><div class="map-shell"><div id="mapCanvas" role="region" aria-label="南岛行程地点地图"></div><div class="map-empty" id="mapEmpty">在每日行程中添加地点后，这里会显示完整路线。</div><div class="map-pick-bar" id="mapPickBar" hidden><span>点击地图选择地点位置</span><button type="button" id="cancelMapPick">取消</button></div></div><p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></section>
+
+  <section class="section" id="days"><div class="section-head"><h2>每日行程与消费</h2><button class="button primary" data-kind="day" data-action="add"><svg><use href="#i-plus"/></svg>添加日期</button></div><div id="dayList" class="day-list"></div><p class="map-credit" id="weatherCredit" hidden>天气数据 © <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p></section>
+
+</main>
+<div id="shareLoadState" class="share-load-state" role="status" hidden><span id="shareLoadMessage">正在加载分享的行程…</span><button type="button" id="retryShareLoad" hidden>重试</button></div>
+<dialog id="editor" aria-labelledby="editorTitle"><form id="editorForm" class="editor"><div class="editor-head"><div><span class="section-num" id="editorOverline"></span><h3 id="editorTitle"></h3></div><button type="button" class="editor-close" id="closeEditor" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div id="editorFields" class="fields"></div><div class="editor-actions"><button type="button" class="button subtle" id="cancelEditor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+  <div class="share-dialog">
+    <div class="editor-head">
+      <h3 id="shareTitle">分享与协作</h3>
+      <button type="button" class="editor-close" id="closeShare" aria-label="关闭分享弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <ol class="share-steps" aria-label="加入编辑步骤">
+      <li>复制分享链接和最新协作码。</li>
+      <li>在另一台设备打开链接，点击「分享行程」。</li>
+      <li>粘贴协作码，点击「加入编辑」。</li>
+    </ol>
+    <div class="share-link-row" id="shareLinkRow" hidden>
+      <input id="shareLink" type="text" readonly aria-label="只读分享链接">
+      <button type="button" class="button primary" id="copyShareLink">复制链接</button>
+    </div>
+    <div class="collab-panel" id="ownerCollabPanel" hidden>
+      <button type="button" class="button subtle" id="createCollabCode">生成新的协作码</button>
+      <div class="collab-code-row" id="collabCodeRow" hidden>
+        <input id="collabCode" type="text" readonly aria-label="协作码">
+        <button type="button" class="button primary" id="copyCollabCode">复制协作码</button>
+      </div>
+      <small>重新生成会使旧协作码失效；已加入的设备下次保存也需使用新码。</small>
+    </div>
+    <form class="collab-panel" id="joinCollabForm" hidden>
+      <label for="joinCollabCode">输入协作码以共同编辑</label>
+      <div class="collab-code-row">
+        <input id="joinCollabCode" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="12" required placeholder="粘贴协作码">
+        <button type="submit" class="button primary">加入编辑</button>
+      </div>
+    </form>
+    <p id="shareDialogStatus" class="share-dialog-status" role="status"></p>
+    <div class="share-dialog-actions">
+      <button type="button" class="button subtle" id="retryShareSave" hidden>重试同步</button>
+      <button type="button" class="button subtle" id="reloadCloud" hidden>加载云端最新版</button>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
