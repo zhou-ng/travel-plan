@@ -39,10 +39,13 @@ test('share links read the trip but never expose the edit token', async () => {
   assert.equal(denied.status, 403);
   assert.equal(records.get(id).data.trip.trip.title, '南岛旅行计划');
 
-  const updated = await handler(request('PUT', { id, token, revision: viewedData.revision, trip: { ...sample(), trip: { title: '已更新' } } }));
+  const flights = [{ id: 'outbound', completed: true, completedOrder: 2 }, { id: 'return' }, { id: 'rail', transportMode: 'train', flightNo: 'G123', completed: true, completedOrder: 1 }];
+  const updated = await handler(request('PUT', { id, token, revision: viewedData.revision, trip: { ...sample(), trip: { title: '已更新' }, flights } }));
   assert.equal(updated.status, 200);
   const reopened = await handler(request('GET', null, id));
-  assert.equal((await reopened.json()).trip.trip.title, '已更新');
+  const savedTrip = (await reopened.json()).trip;
+  assert.equal(savedTrip.trip.title, '已更新');
+  assert.deepEqual(savedTrip.flights, flights);
 
   const afterOwnerSave = await handler(request('GET', null, id));
   const ownerRevision = (await afterOwnerSave.json()).revision;

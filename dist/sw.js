@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v8';
+const CACHE_NAME = 'travel-plan-shell-v11-transport-modes';
 const SHELL = [
   './',
   './index.html',

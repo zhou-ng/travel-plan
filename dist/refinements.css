@@ -82,8 +82,21 @@ main.wrap{padding-bottom:42px}
 @media(max-width:350px){.section-head h2{font-size:18px!important}}
 .section[data-collapsed="true"] .section-head{margin-bottom:0}
 .flight-top{align-items:flex-start}
-.flight-main{min-width:0}
-.flight-main strong{overflow-wrap:anywhere}
+.flight-icon{flex:none}
+.flight-main{min-width:0;overflow-wrap:anywhere}
+.flight-main strong span{display:inline-block;max-width:100%;vertical-align:top}
+.flight-info{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:7px}
+.flight-info small{font-size:12px;font-weight:600;color:#526f71}
+.flight-status{position:relative;display:grid;place-items:center;flex:none;width:20px;height:20px;padding:0;border:1.5px solid #6b918c;border-radius:50%;background:transparent;touch-action:manipulation}
+.flight-status::after{content:"";position:absolute;inset:-13px;border-radius:50%}
+.flight-status svg{width:14px;height:14px;stroke-width:3}
+.flight-status:focus-visible{outline:2px solid var(--lake);outline-offset:3px}
+.flight-status:disabled{cursor:default;opacity:1}
+.flight-status:disabled[aria-pressed="false"]{display:none}
+.flight-complete{border-color:#accfbb;background:#f7fbf6}
+.flight-complete .flight-icon{color:#216446;background:#ddf1e4}
+.flight-status[aria-pressed="true"]{border-color:#287452;background:#287452;color:white}
+@media(hover:hover){.flight-status:enabled:hover{box-shadow:0 0 0 4px #2874521c}}
 .flight-actions{display:flex;flex:none;gap:2px}
 .flight-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
 .flight-moment{min-width:0;padding:10px 12px;background:#f0f4ef;border-radius:8px}
@@ -261,6 +274,16 @@ main.wrap{padding-bottom:42px}
 .flight-editor-fields{display:block;min-height:0;overflow-y:auto;padding:18px 22px 22px}
 .flight-editor-route{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .flight-editor-route>.field:first-child{grid-column:1/-1}
+.transport-row{display:grid;grid-template-columns:clamp(144px,46vw,188px) minmax(0,1fr);gap:8px}
+.transport-row input[type="text"]{min-width:0;height:46px;padding-inline:9px}
+.transport-options{display:grid;grid-template-columns:repeat(4,1fr);background:#eff5f2;border-radius:10px;padding:3px}
+.transport-options label{display:grid;position:relative;cursor:pointer;touch-action:manipulation}
+.transport-options input[type="radio"]{position:absolute;inset:-3px 0;width:100%;height:calc(100% + 6px);margin:0;opacity:0;cursor:pointer}
+.transport-options span{display:grid;place-items:center;color:#526e6b;border-radius:8px}
+.transport-options svg{width:20px;height:20px}
+.transport-options input:checked+span{color:white;background:var(--lake);box-shadow:0 1px 3px #174d5926}
+.transport-options input:focus-visible+span{outline:2px solid var(--deep);outline-offset:2px}
+@media(hover:hover){.transport-options input:not(:checked):hover+span{background:#e0ece6;color:var(--deep)}}
 .flight-editor-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
 .flight-editor-leg{min-width:0;margin:0;padding:10px 13px 14px;border:1px solid var(--line);border-radius:12px;background:#f8faf7}
 .flight-editor-leg legend{padding:0 6px;color:var(--deep);font-size:13px;font-weight:800}
@@ -311,8 +334,9 @@ main.wrap{padding-bottom:42px}
   .section-toggle{gap:7px}
   .toggle-indicator{width:30px;height:30px}
   .flight{padding:16px}
-  .flight-top{gap:10px}
-  .flight-main strong{font-size:14px}
+  .flight-top{gap:8px}
+  .flight-icon{width:34px;height:34px}
+  .flight-main strong{font-size:clamp(13px,3.5vw,14px)}
   .flight-actions .icon-button{padding:5px 3px}
   .flight-meta{gap:7px}
   .flight-moment{padding:9px 10px}

@@ -79,7 +79,11 @@ function syncSectionState(){
 }
 function localStateKey(){return sharedTripId?`${KEY}-shared-${sharedTripId}`:KEY}
 function editingLocked(){return readonlyMode||offlineView}
-function syncAccessState(){document.body.classList.toggle('is-readonly',editingLocked())}
+function syncAccessState(){
+  const locked=editingLocked();
+  document.body.classList.toggle('is-readonly',locked);
+  document.querySelectorAll('[data-flight-complete]').forEach(button=>{button.disabled=locked});
+}
 function showOfflineNotice(savedAt){
   offlineView=true;syncAccessState();
   const time=Number.isFinite(savedAt)?new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(savedAt):'上次联网时';
@@ -182,6 +186,76 @@ function totals(list){return{NZD:list.filter(e=>e.currency==='NZD').reduce((n,e)
 function totalsText(t){return [t.NZD?money(t.NZD,'NZD'):'',t.CNY?money(t.CNY,'CNY'):''].filter(Boolean).join(' · ')||'暂无消费'}
 function actionButtons(kind,id){return`<button class="icon-button" data-kind="${kind}" data-action="edit" data-id="${esc(id)}" aria-label="编辑">${icon('edit')}</button><button class="icon-button danger" data-kind="${kind}" data-action="delete" data-id="${esc(id)}" aria-label="删除">${icon('trash')}</button>`}
 function flightMoment(label,date,time){return`<div class="flight-moment"><span class="flight-moment-label">${label}</span><strong><span>${date?dateLabel(date):'日期待填'}</span><span>${esc(time||'时间待填')}</span></strong></div>`}
+const transportModes=[
+  {id:'plane',label:'飞机',hint:'航班号'},
+  {id:'train',label:'高铁 / 火车',hint:'车次'},
+  {id:'car',label:'自驾',hint:'车辆信息'},
+  {id:'other',label:'其他',hint:'其他方式'}
+];
+function transportMode(item){
+  if(!item)return transportModes[0];
+  // Existing entries only have free text. Keep it intact, even when changing modes.
+  const text=String(item.flightNo??'').trim();
+  const id=item.transportMode||(
+    /^(高铁|火车|动车|[GDCZTKYS]\s*\d{1,5}$)/i.test(text)?'train':
+    /^自驾/.test(text)?'car':
+    /^(飞机|航班|[A-Z]{2}\s*\d{1,4}[A-Z]?$)/i.test(text)?'plane':'other'
+  );
+  return transportModes.find(mode=>mode.id===id)??transportModes.at(-1);
+}
+function transportField(item){
+  const selected=transportMode(item);
+  const choices=transportModes.map(mode=>`
+    <label title="${mode.label}">
+      <input type="radio" name="transportMode" value="${mode.id}" aria-label="${mode.label}" ${selected===mode?'checked':''}>
+      <span>${icon(mode.id)}</span>
+    </label>`).join('');
+  return `<div class="field transport-field">
+    <label id="transport-label" for="field-flightNo">出行方式</label>
+    <div class="transport-row">
+      <div class="transport-options" role="radiogroup" aria-labelledby="transport-label">${choices}</div>
+      <input type="text" id="field-flightNo" name="flightNo" value="${esc(item?.flightNo)}" placeholder="${selected.hint}" aria-label="${selected.hint}">
+    </div>
+  </div>`;
+}
+$('#editorFields').addEventListener('change',event=>{
+  if(event.target.name!=='transportMode')return;
+  const mode=transportModes.find(mode=>mode.id===event.target.value);
+  const input=$('#field-flightNo');
+  input.placeholder=mode.hint;
+  input.setAttribute('aria-label',mode.hint);
+});
+// Keep the stored sequence intact so undoing a check restores its original position.
+function flightOrder(f){
+  return f.completed===true ? (Number.isSafeInteger(f.completedOrder)?f.completedOrder:0) : -1;
+}
+function flightHtml(f){
+  const complete=f.completed===true;
+  const mode=transportMode(f);
+  const from=esc(f.from||'出发地'),to=esc(f.to||'目的地');
+  const name=f.flightNo?esc(f.flightNo):from+' 至 '+to;
+  return `<article class="flight${complete?' flight-complete':''}">
+    <div class="flight-top">
+      <span class="flight-icon" role="img" aria-label="${mode.label}" title="${mode.label}">${icon(mode.id==='other'?'route':mode.id)}</span>
+      <div class="flight-main">
+        <strong><span>${from}</span> → <span>${to}</span></strong>
+        <div class="flight-info">
+          ${f.flightNo?'<small>'+esc(f.flightNo)+'</small>':''}
+          <button type="button" class="flight-status" data-flight-complete="${esc(f.id)}"
+            aria-pressed="${complete}" aria-label="${name} 完成状态"
+            ${editingLocked()?'disabled':''}>
+            ${complete?icon('check'):''}
+          </button>
+        </div>
+      </div>
+      <div class="flight-actions">${actionButtons('flight',f.id)}</div>
+    </div>
+    <div class="flight-meta">
+      ${flightMoment('出发',f.date,f.departure)}${flightMoment('抵达',f.arrivalDate,f.arrival)}
+      ${f.note?`<div class="flight-note">${esc(f.note)}</div>`:''}
+    </div>
+  </article>`;
+}
 function taskGroupHtml(t){
   const children=state.tasks.filter(item=>item.parentId===t.id),expanded=!collapsedTaskIds.has(t.id);
   return`<article class="task-group"><div class="task-parent ${t.done?'done':''}"><input type="checkbox" data-task="${esc(t.id)}" ${t.done?'checked':''} aria-label="完成 ${esc(t.name)}"><button class="task-disclosure" type="button" data-task-toggle="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="task-children-${esc(t.id)}">${icon('chevron')}<span class="task-main"><strong>${esc(t.name)}</strong>${t.note?`<small>${esc(t.note)}</small>`:''}</span><span class="task-count">${children.length} 项</span></button><div class="task-actions">${actionButtons('task',t.id)}</div></div><div class="task-children" id="task-children-${esc(t.id)}" ${expanded?'':'hidden'}>${children.map(child=>`<div class="task-child ${child.done?'done':''}"><input type="checkbox" data-task="${esc(child.id)}" ${child.done?'checked':''} aria-label="完成 ${esc(child.name)}"><div class="task-main"><strong>${esc(child.name)}</strong>${child.note?`<small>${esc(child.note)}</small>`:''}</div><div class="task-actions">${actionButtons('task',child.id)}</div></div>`).join('')}<button class="add-small task-add-child" type="button" data-kind="task" data-action="add" data-parent="${esc(t.id)}">${icon('plus')} 添加子项</button></div></article>`;
@@ -253,11 +327,12 @@ function render(){
   $('#tripDates').textContent=state.trip.start&&state.trip.end?`${dateLabel(state.trip.start)} — ${dateLabel(state.trip.end)}`:state.trip.start||state.trip.end?`${state.trip.start?dateLabel(state.trip.start):'未设置'} — ${state.trip.end?dateLabel(state.trip.end):'未设置'}`:'未设置';
   $('#tripDestination').textContent=state.trip.destination||'未设置';
   $('#totalSummary').textContent=totalsText(totals(state.expenses));
-  $('#flightList').innerHTML=state.flights.length?state.flights.map(f=>`<article class="flight"><div class="flight-top"><span class="flight-icon">${icon('plane')}</span><div class="flight-main"><strong>${esc(f.from||'出发地')} → ${esc(f.to||'目的地')}</strong><small>${esc(f.flightNo||'航班号待填')}</small></div><div class="flight-actions">${actionButtons('flight',f.id)}</div></div><div class="flight-meta">${flightMoment('起飞',f.date,f.departure)}${flightMoment('抵达',f.arrivalDate,f.arrival)}${f.note?`<div class="flight-note">${esc(f.note)}</div>`:''}</div></article>`).join(''):`<div class="empty">${editingLocked()?'暂无航段':'暂无航段，点击“添加航段”。'}</div>`;
+  const flights=state.flights.slice().sort((a,b)=>flightOrder(a)-flightOrder(b));
+  $('#flightList').innerHTML=flights.length?flights.map(flightHtml).join(''):`<div class="empty">暂无出行安排</div>`;
   $('#dayList').innerHTML=state.days.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(dayHtml).join('');
   const roots=state.tasks.filter(t=>!t.parentId||!state.tasks.some(parent=>parent.id===t.parentId));
   $('#taskList').innerHTML=roots.length?roots.map(taskGroupHtml).join(''):`<div class="empty">${editingLocked()?'暂无准备事项':'暂无准备事项，点击“添加事项”。'}</div>`;
-  $('#noticeList').innerHTML=state.notices.length?state.notices.map(n=>`<div class="notice-item">${icon('note')}<div class="notice-main"><strong>${esc(n.name)}</strong>${n.note?`<small>${esc(n.note)}</small>`:''}</div><div class="notice-actions">${actionButtons('notice',n.id)}</div></div>`).join(''):`<div class="empty">${editingLocked()?'暂无注意事项':'暂无注意事项，点击“添加注意事项”。'}</div>`;
+  $('#noticeList').innerHTML=state.notices.length?state.notices.map(n=>`<div class="notice-item">${icon('note')}<div class="notice-main"><strong>${esc(n.name)}</strong>${n.note?`<small>${esc(n.note)}</small>`:''}</div><div class="notice-actions">${actionButtons('notice',n.id)}</div></div>`).join(''):`<div class="empty">${editingLocked()?'暂无注意事项':'暂无注意事项，点击“添加提醒”。'}</div>`;
   syncSectionState();
   syncDayState();
   refreshWeather();
@@ -270,7 +345,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWea
 setInterval(()=>{if(!document.hidden)refreshWeather()},15*60*1000);
 const schemas={
   trip:{title:'旅行信息',fields:[['title','工具标题','text',true],['start','出发日期','date',true],['end','返程日期','date',true],['destination','目的地','text',false]]},
-  flight:{title:'航段',fields:[['date','出发日期','date',true],['arrivalDate','抵达日期','date',false],['flightNo','航班号','text',false],['from','出发地','text',true],['to','目的地','text',true],['departure','起飞时间','time',false],['arrival','抵达时间','time',false],['note','备注','text',false]]},
+  flight:{title:'出行信息',fields:[['date','出发日期','date',true],['arrivalDate','抵达日期','date',false],['from','出发地','text',true],['to','目的地','text',true],['departure','出发时间','time',false],['arrival','抵达时间','time',false],['note','备注','text',false]]},
   day:{title:'每日行程',fields:[['date','日期','date',true],['route','路线 / 标题','text',false],['plan','当天安排','textarea',false],['stay','住宿地点','text',false]]},
   place:{title:'行程地点',fields:[['name','地点名称','text',true]]},
   expense:{title:'消费',fields:[['category','类别','select',true],['name','消费项目名称','text',true],['amount','金额','number',true],['currency','币种','currency',true]]},
@@ -300,7 +375,7 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
     const fields=Object.fromEntries(schemas.flight.fields.map(field=>[field[0],field]));
     const flightField=(name,label)=>fieldHtml(label?[name,label,fields[name][2],fields[name][3]]:fields[name],item?.[name]??'');
     $('#editorFields').classList.add('flight-editor-fields');
-    $('#editorFields').innerHTML=`<div class="flight-editor-route">${flightField('flightNo')}${flightField('from')}${flightField('to')}</div><div class="flight-editor-times"><fieldset class="flight-editor-leg"><legend>起飞</legend><div class="flight-editor-date-time">${flightField('date','日期')}${flightField('departure','时间')}</div></fieldset><fieldset class="flight-editor-leg"><legend>抵达</legend><div class="flight-editor-date-time">${flightField('arrivalDate','日期')}${flightField('arrival','时间')}</div></fieldset></div>${flightField('note')}`;
+    $('#editorFields').innerHTML=`<div class="flight-editor-route">${transportField(item)}${flightField('from')}${flightField('to')}</div><div class="flight-editor-times"><fieldset class="flight-editor-leg"><legend>出发</legend><div class="flight-editor-date-time">${flightField('date','日期')}${flightField('departure','时间')}</div></fieldset><fieldset class="flight-editor-leg"><legend>抵达</legend><div class="flight-editor-date-time">${flightField('arrivalDate','日期')}${flightField('arrival','时间')}</div></fieldset></div>${flightField('note')}`;
   }else{
     $('#editorFields').classList.remove('flight-editor-fields');
     $('#editorFields').innerHTML=schemas[kind].fields.map(field=>fieldHtml(field,field[0]==='amount'&&item?(item.cents/100).toFixed(2):item?.[field[0]]??(field[0]==='category'?'餐饮':field[0]==='currency'?'NZD':''))).join('');
@@ -350,6 +425,22 @@ function remove(kind,id){
   const index=list.findIndex(x=>x.id===id);list.splice(index,1);save();flash('已删除');
 }
 document.addEventListener('click',ev=>{
+  const status=ev.target.closest('[data-flight-complete]');
+  if(status){
+    if(editingLocked())return;
+    const flight=state.flights.find(f=>f.id===status.dataset.flightComplete);
+    if(!flight)return;
+    if(flight.completed===true){
+      flight.completed=false;
+      delete flight.completedOrder;
+    }else{
+      flight.completedOrder=state.flights.reduce((last,f)=>Math.max(last,flightOrder(f)),0)+1;
+      flight.completed=true;
+    }
+    save();
+    if(ev.detail===0)$('[data-flight-complete="'+CSS.escape(flight.id)+'"]')?.focus();
+    return;
+  }
   const mapFilter=ev.target.closest('[data-map-focus]');if(mapFilter){mapFocusDayId=mapFilter.dataset.mapFocus||null;renderMap(true);return}
   if(ev.target.closest('#searchPlace')){searchPlace();return}
   if(ev.target.closest('#pickOnMap')){
@@ -387,6 +478,13 @@ document.addEventListener('change',ev=>{if(ev.target.id==='field-category'){cons
 document.addEventListener('keydown',ev=>{if(ev.target.id==='placeQuery'&&ev.key==='Enter'){ev.preventDefault();searchPlace()}});
 $('#editorForm').addEventListener('submit',ev=>{ev.preventDefault();if(!editing||editingLocked())return;const{kind,action,id,dayId,parentId}=editing;const values=Object.fromEntries(new FormData(ev.target).entries());for(const k of Object.keys(values))if(typeof values[k]==='string')values[k]=values[k].trim();
   if(kind==='trip'){if(values.end<values.start){alert('返程日期不能早于出发日期。');return}state.trip=values}
+  else if(kind==='flight'){
+    if(action==='edit'){
+      const flight=state.flights.find(f=>f.id===id);
+      if(!flight)return;
+      Object.assign(flight,values);
+    }else state.flights.push({...values,id:uid(),completed:false});
+  }
   else if(kind==='place'){
     const lat=editing.lat,lng=editing.lng,selectedDay=editing.dayId;
     if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){$('#placeSearchStatus').textContent='请先搜索并选择地点。';return}
