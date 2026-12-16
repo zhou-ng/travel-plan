@@ -5,16 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#174d59">
   <title>travel plan</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Travel Plan">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="refinements.css">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <script src="vendor/leaflet/leaflet.js" defer></script>
+  <script src="driving.js" defer></script>
+  <script src="place-directory.js" defer></script>
+  <script src="cities.js" defer></script>
   <script src="weather.js" defer></script>
   <script src="section-order.js" defer></script>
+  <script src="merge.js" defer></script>
+  <script src="itinerary.js" defer></script>
+  <script src="install.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true">
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></symbol>
+  <symbol id="i-road" viewBox="0 0 24 24"><path d="M7 3 3 21M17 3l4 18M12 3v3m0 4v4m0 4v3"/></symbol>
+  <symbol id="i-navigate" viewBox="0 0 24 24"><path d="M21 3 3 11l8 2 2 8Z"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="i-grip" viewBox="0 0 20 24"><g fill="currentColor" stroke="none"><circle cx="6" cy="5" r="1.9"/><circle cx="14" cy="5" r="1.9"/><circle cx="6" cy="12" r="1.9"/><circle cx="14" cy="12" r="1.9"/><circle cx="6" cy="19" r="1.9"/><circle cx="14" cy="19" r="1.9"/></g></symbol>
   <symbol id="i-wx-sun" viewBox="0 0 24 24"><g stroke="#b97619"><circle cx="12" cy="12" r="5" fill="#ffe2a0"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></symbol>
   <symbol id="i-wx-cloud" viewBox="0 0 24 24"><path fill="#fff" d="M7 18a5 5 0 1 1 0-10 6.5 6.5 0 0 1 12 2 4 4 0 0 1-1 8Z"/></symbol>
@@ -44,9 +59,9 @@
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="19" r="2"/><path d="m8 11 8-5M8 13l8 5"/></symbol>
 </svg>
-<header class="topbar"><div class="wrap topbar-inner"><a href="#top" class="brand">travel plan</a><nav><a href="#flights">出行方式</a><a href="#tasks">出发准备</a><a href="#notices">注意事项</a><a href="#map">行程地图</a><a href="#days">每日行程</a></nav></div></header>
+<header class="topbar"><div class="wrap topbar-inner"><a href="#top" class="brand">travel plan</a><nav><a href="#flights">出行方式</a><a href="#tasks">出发准备</a><a href="#notices">注意事项</a><a href="#map">行程地图</a><a href="#days">每日行程</a></nav><button id="install" type="button" aria-label="添加到桌面" title="添加到桌面"><svg><use href="#i-install"/></svg></button></div></header>
 <main class="wrap" id="top">
-  <div class="offline-notice" id="offlineNotice" role="status" aria-live="polite" hidden><div><strong>离线副本</strong><span id="offlineNoticeText"></span></div><button type="button" id="retryOffline">重试连接</button></div>
+  <div class="offline-notice" id="offlineNotice" role="status" aria-live="polite" hidden><div><strong id="offlineTitle">离线查看</strong><span id="offlineNoticeText"></span></div><button type="button" id="retryOffline">重试连接</button></div>
   <section class="hero">
     <div class="hero-copy"><h1 id="tripTitle">旅行计划</h1><div class="hero-actions"><button class="button light" data-kind="trip" data-action="edit" aria-label="编辑旅行信息"><svg><use href="#i-edit"/></svg><span class="action-long">编辑旅行信息</span><span class="action-short" aria-hidden="true">编辑</span></button><a class="button outline-light" href="#days" aria-label="查看每日行程"><svg><use href="#i-calendar"/></svg><span class="action-long">查看每日行程</span><span class="action-short" aria-hidden="true">行程</span></a><button class="button outline-light" type="button" id="shareButton" aria-label="分享行程"><svg><use href="#i-share"/></svg><span class="action-long">分享行程</span><span class="action-short" aria-hidden="true">分享</span></button></div><div class="hero-facts"><div><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>旅行日期</span><strong id="tripDates"></strong></div><div><svg aria-hidden="true"><use href="#i-pin"/></svg><span>目的地</span><strong id="tripDestination"></strong></div><div><svg aria-hidden="true"><use href="#i-wallet"/></svg><span>已记支出</span><strong id="totalSummary"></strong></div></div><p class="share-sync-status" id="shareSyncStatus" role="status" aria-live="polite" hidden></p></div>
   </section>
@@ -57,12 +72,20 @@
 
   <section class="section" id="notices" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="notices" aria-expanded="false" aria-controls="noticePanel"><span>注意事项</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="notice" data-action="add"><svg><use href="#i-plus"/></svg>添加提醒</button></div><div hidden id="noticePanel"><div id="noticeList" class="notice-list"></div></div></section>
 
-  <section class="section" id="map"><div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span></div><div class="map-toolbar" id="mapToolbar" hidden><button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button><div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div></div><div class="map-shell"><div id="mapCanvas" role="region" aria-label="南岛行程地点地图"></div><div class="map-empty" id="mapEmpty">在每日行程中添加地点后，这里会显示完整路线。</div><div class="map-pick-bar" id="mapPickBar" hidden><span>点击地图选择地点位置</span><button type="button" id="cancelMapPick">取消</button></div></div><p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></section>
+  <section class="section" id="map"><div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span><a class="add-small road-link" href="https://www.journeys.nzta.govt.nz/highway-conditions" target="_blank" rel="noopener noreferrer" aria-label="新西兰实时路况（NZTA）"><svg><use href="#i-road"/></svg>实时路况</a></div><div class="map-toolbar" id="mapToolbar" hidden><button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button><div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div></div><div class="map-shell"><div id="mapCanvas" role="region" aria-label="南岛行程地点地图"></div><div class="map-empty" id="mapEmpty">在每日行程中添加地点后，这里会显示完整路线。</div><div class="map-pick-bar" id="mapPickBar" hidden><span>点击地图选择地点位置</span><button type="button" id="cancelMapPick">取消</button></div></div><p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></section>
 
-  <section class="section" id="days"><div class="section-head"><h2>每日行程与消费</h2><button class="button primary" data-kind="day" data-action="add"><svg><use href="#i-plus"/></svg>添加日期</button></div><div id="dayList" class="day-list"></div><p class="map-credit" id="weatherCredit" hidden>天气数据 © <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p></section>
+  <section class="section" id="days"><div class="section-head"><h2>每日行程与消费</h2><button class="add-small" type="button" id="jumpToday" hidden>今天</button><button class="button primary" data-kind="day" data-action="add"><svg><use href="#i-plus"/></svg>添加日期</button></div><div id="dayList" class="day-list"></div><p class="map-credit" id="weatherCredit" hidden>天气数据 © <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p></section>
 
 </main>
 <div id="shareLoadState" class="share-load-state" role="status" hidden><span id="shareLoadMessage">正在加载分享的行程…</span><button type="button" id="retryShareLoad" hidden>重试</button></div>
+<dialog id="openPlan" aria-labelledby="openPlanTitle">
+  <form class="editor">
+    <h3 id="openPlanTitle">打开共享行程</h3>
+    <div class="field"><label for="planUrl">行程链接</label><input id="planUrl" type="url" required placeholder="粘贴分享链接"></div>
+    <div class="editor-actions"><button class="button subtle" type="button" id="cancelPlan">取消</button><button class="button primary">打开</button></div>
+  </form>
+</dialog>
+<dialog id="installHelp" aria-labelledby="installTitle"><form method="dialog" class="editor"><h3 id="installTitle">添加到桌面</h3><p id="installSteps"></p><div class="editor-actions"><button class="button primary">知道了</button></div></form></dialog>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="editorForm" class="editor"><div class="editor-head"><div><span class="section-num" id="editorOverline"></span><h3 id="editorTitle"></h3></div><button type="button" class="editor-close" id="closeEditor" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div id="editorFields" class="fields"></div><div class="editor-actions"><button type="button" class="button subtle" id="cancelEditor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
   <div class="share-dialog">
@@ -97,6 +120,7 @@
     <p id="shareDialogStatus" class="share-dialog-status" role="status"></p>
     <div class="share-dialog-actions">
       <button type="button" class="button subtle" id="retryShareSave" hidden>重试同步</button>
+      <button type="button" class="button primary" id="mergeMine" hidden>冲突项用本机版本</button>
       <button type="button" class="button subtle" id="reloadCloud" hidden>加载云端最新版</button>
     </div>
   </div>

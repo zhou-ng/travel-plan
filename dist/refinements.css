@@ -33,7 +33,7 @@ main.wrap{padding-bottom:42px}
 .share-link-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;background:#f8faf7;padding:10px;color:var(--ink);font-size:16px}
 .share-link-row .button{flex:none}
 .share-dialog-status{min-height:19px;margin:13px 0 0;color:var(--deep);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.share-dialog-actions{display:flex;justify-content:flex-end;margin-top:10px}
+.share-dialog-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px}
 .collab-panel{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .collab-panel[hidden],.collab-code-row[hidden],#reloadCloud[hidden]{display:none!important}
 .collab-panel small{display:block;margin:9px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
@@ -45,6 +45,8 @@ main.wrap{padding-bottom:42px}
 .is-readonly .task-parent,.is-readonly .task-child{grid-template-columns:minmax(0,1fr)}
 .is-readonly .task-children{padding-left:16px}
 .is-readonly .section-head{align-items:center}
+.is-readonly .section-grip{display:none}
+.is-readonly .section-head h2{cursor:default}
 .expense-head,.expense-row{grid-template-columns:120px minmax(0,1fr) 120px 78px}
 .expense-row .row-actions{display:flex;justify-content:flex-end;gap:2px}
 .expense-row .row-actions .icon-button{width:32px;height:32px;padding:6px}
@@ -145,6 +147,7 @@ main.wrap{padding-bottom:42px}
 .wx-rain{color:#236b8b}
 .wx-rain svg,.wx-stats svg{width:14px;height:14px}
 .wx-tag{font-size:10px;color:#775412;white-space:nowrap}
+.wx-past{background:#eaf2ef;color:#385f59;padding:1px 5px;border-radius:5px}
 .wx-detail{margin-bottom:12px}
 .wx-track{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#b6cfc7 transparent;border-radius:11px}
 .wx-card{container-type:inline-size;flex:1 0 176px;min-width:0;padding:11px 13px;border:1px solid #d9e7e1;background:linear-gradient(115deg,#eef6ef,#edf6f7);border-radius:11px;scroll-snap-align:start;color:var(--deep);font-variant-numeric:tabular-nums}
@@ -369,3 +372,114 @@ main.wrap{padding-bottom:42px}
   .expense-row{grid-template-columns:52px minmax(0,1fr) 89px;row-gap:2px}
   .expense-row .row-actions{grid-column:2/4;justify-content:flex-end}
 }
+
+#install[hidden],#jumpToday[hidden],#mergeMine[hidden],.is-readonly [data-log-booking],.is-readonly .booking-actions{display:none}
+#install,.place-go{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;background:#e9f3f0;border:0;border-radius:9px;color:var(--lake)}
+#install{margin-left:18px}
+#installHelp p{color:var(--ink);line-height:1.8}
+#jumpToday{white-space:nowrap}
+.day{scroll-margin-top:12px}
+.day.today{border-color:#67a9a8;box-shadow:inset 3px 0 var(--lake)}
+.today .day-date small{font-weight:800;color:var(--lake)}
+.day-complete{background:#f1f8f1;border-color:#add0b8}
+.day-status{margin:0 5px 0 3px}
+.day-status:after{inset:-12px -9px}
+.day-top{gap:15px}
+.place-go{width:32px;height:32px}
+.place-go svg{width:17px;height:17px;fill:#176b781a}
+.booking{padding:10px 12px;margin-top:9px;border:1px solid var(--line);border-radius:10px;background:#f7faf6;color:#516a6b;font-size:12px;overflow-wrap:anywhere}
+.booking-head,.booking-foot,.booking-actions{display:flex;align-items:center;gap:6px}
+.booking-head strong{flex:1;min-width:0;font-size:14px;color:var(--ink)}
+.paid{border-radius:6px;background:#fbefd6;color:#805309;padding:2px 7px;font-size:11px;white-space:nowrap;font-weight:700}
+.paid.yes{color:#216446;background:#dceee3}
+.booking-actions{gap:0;flex:none}
+.booking a{color:var(--lake);text-decoration:none;display:inline-block;font-weight:600;max-width:100%;padding:5px 0}
+.booking a svg{width:14px;height:14px;vertical-align:middle}
+.booking-foot{flex-wrap:wrap;gap:4px 12px;font-size:11px;margin-top:5px}
+.booking-foot:empty{display:none}
+.booking-foot button,.recorded{margin-left:auto}
+.recorded{color:#216446;font-weight:700}
+.booking-dialog #editorFields{padding:16px 20px;overflow-y:auto;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.booking-dialog #editorFields label{font-size:12px}
+@media(max-width:800px){
+  #install{margin-left:auto}
+  .day-top{gap:11px}
+  .day-status{margin-left:4px}
+}
+@media(max-width:580px){
+  .booking-dialog #editorFields{gap:10px;padding:14px 16px}
+  .place-row{flex-wrap:nowrap;gap:5px}
+  .place-actions .icon-button{width:27px;padding:4px}
+  .place-row:before{width:19px;height:19px}
+  .booking{padding:8px 9px}
+  .day-heading .wx-summary{white-space:normal}
+  #days .section-head{gap:7px}
+  #days .section-head h2{font-size:clamp(16px,5vw,21px)}
+  #days .section-grip{margin-right:-5px}
+  #jumpToday{padding:8px}
+}
+@media(max-width:355px){
+  #days .section-head{gap:5px}
+  #days .section-head h2{font-size:16px!important}
+  #days .section-head .button{padding-inline:6px}
+  .place-actions .icon-button{width:24px}
+  .day-top{gap:8px}
+  .day-date{width:49px}
+  .day-status{margin-left:6px}
+}
+
+.road-link{white-space:nowrap;text-decoration:none;min-height:36px}
+.road-link:hover,.drive-start button:hover{background:#d9ece4}
+.wx-card{position:relative;text-align:left;font:inherit;line-height:1.5}
+button.wx-card{padding-bottom:33px}
+.wx-card[aria-expanded=true]{border-color:#73aba9;background:#e5f3f0}
+.wx-card:focus-visible{outline:2px solid var(--lake);outline-offset:-3px}
+.wx-more{position:absolute;bottom:7px;right:11px;display:flex;align-items:center;gap:3px;color:var(--lake);font-size:11px;font-weight:700}
+.wx-more svg,.drive-box summary svg:last-child{width:14px;height:14px}
+.wx-card[aria-expanded=true] .wx-more svg,.drive-box details[open] summary svg:last-child{transform:rotate(180deg)}
+.wx-expanded{margin-top:6px;padding:10px 11px;background:#f6f9f6;border:1px solid var(--line);border-radius:10px;color:#496568;font-size:11px;font-variant-numeric:tabular-nums}
+.wx-sun{display:flex;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;max-width:400px}
+.wx-sun span{white-space:nowrap}
+.wx-sun b,.wx-hour b{color:var(--deep)}
+.wx-hours{position:relative;display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin-top:8px;border-top:1px solid var(--line);padding:8px 0 3px;gap:6px;scrollbar-width:thin;scrollbar-color:#b6cfc7 transparent}
+.wx-hour{display:grid;justify-items:center;flex:1 0 61px;gap:3px;white-space:nowrap;scroll-snap-align:start}
+.wx-hour b{font-size:13px}
+.wx-hour span[role=img]{height:21px;color:var(--lake)}
+.wx-hour span[role=img] svg{width:21px;height:21px}
+.wx-hour span:last-child{font-size:10px}
+.drive-box{margin-top:8px;font-size:12px;color:var(--deep)}
+.drive-box details{background:#f0f6f3;border-radius:9px;padding:0 11px}
+.drive-box summary,.drive-start,.drive-leg{display:flex;align-items:center;gap:7px}
+.drive-box summary{cursor:pointer;min-height:42px;font-weight:700;list-style:none}
+.drive-box summary::-webkit-details-marker{display:none}
+.drive-box summary svg:last-child{margin-left:auto}
+.drive-box em{font-size:10px;font-style:normal;font-weight:500}
+.drive-start{justify-content:flex-end;font-size:11px;color:var(--muted)}
+.drive-leg{justify-content:space-between;flex-wrap:wrap;border-top:1px solid #d9e7df;padding:8px 0;overflow-wrap:anywhere}
+.drive-leg b{font-weight:600;font-size:11px}
+.drive-foot{padding:4px 0 0;line-height:1.4;text-align:right}
+.drive-source,.drive-source a{font-size:10px;color:#526e6b}
+@media(max-width:580px){
+  #map .section-head{gap:7px}
+  #map .map-count{font-size:11px}
+  .road-link{padding-inline:8px}
+  .wx-sun{gap:4px 6px}
+}
+@media(max-width:350px){
+  #map .section-head{gap:5px}
+  .road-link{padding-inline:6px}
+  .wx-sun{font-size:10px}
+  .wx-hour{flex-basis:54px}
+}
+
+.drive-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#526e6b;font-size:11px;margin-top:5px;min-height:22px}
+.drive-meta button{display:grid;place-items:center;position:relative;flex:none;height:30px;width:32px;border:0;border-radius:8px;background:var(--pale);color:var(--lake)}
+.drive-meta button:after{content:"";position:absolute;inset:-6px}
+.drive-meta button svg{width:16px;height:16px}
+.drive-meta button:disabled{opacity:.5;cursor:wait}
+.drive-error{color:#96502e;font-size:11px}
+.wx-count{position:absolute;left:10px;bottom:7px;font-size:11px;color:var(--lake);white-space:nowrap;font-weight:700}
+.wx-members{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.wx-members button{max-width:100%;overflow-wrap:anywhere;border-radius:9px;border:1px solid #cdded9;background:white;padding:6px 10px;min-height:34px;font-size:12px;color:var(--deep);font-weight:650}
+.wx-members button[aria-pressed=true]{background:var(--lake);border-color:var(--lake);color:white}
+.drive-box:empty{display:none}

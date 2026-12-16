@@ -23,10 +23,24 @@ const money=(cents,currency)=>new Intl.NumberFormat('zh-CN',{style:'currency',cu
 const categories=['餐饮','住宿','游玩','油费','交通','购物','其他'];
 
 function initialState(){
-  return{version:1,trip:{title:'',start:'',end:'',destination:''},flights:[],days:[],expenses:[],tasks:[],notices:[],places:[]};
+  return{version:1,trip:{title:'',start:'',end:'',destination:''},flights:[],days:[],expenses:[],tasks:[],notices:[],places:[],bookings:[]};
 }
 function valid(s){return !!(s&&s.version===1&&s.trip&&Array.isArray(s.flights)&&Array.isArray(s.days)&&Array.isArray(s.expenses)&&Array.isArray(s.tasks))}
+let syncBase=null;
+const pendingKey=()=>KEY+'-pending-'+sharedTripId;
+function storePending(){
+  if(!sharedTripId||readonlyMode||!syncBase)return false;
+  try{
+    localStorage.setItem(pendingKey(),JSON.stringify({base:syncBase,local:state,revision:remoteRevision}));
+    return true;
+  }catch{
+    alert('浏览器存储空间不足，待同步修改尚未保存。请保持页面打开并尽快联网同步。');
+    return false;
+  }
+}
 function cacheCloudTrip(id,trip,revision){
+  syncBase=JSON.parse(JSON.stringify(trip));
+  try{localStorage.setItem('travel-plan-launch',id)}catch{}
   if(!SHARE_ID_PATTERN.test(id||'')||!valid(trip))return;
   try{localStorage.setItem(CLOUD_CACHE_PREFIX+id,JSON.stringify({trip,revision,savedAt:Date.now()}))}catch{}
 }
@@ -56,6 +70,18 @@ function syncTaskParents(data){
 }
 let state=sharedTripId?initialState():load(),editing=null,mapInstance=null,mapTileLayer=null,mapLayer=null,mapRouteLayer=null,mapFocusDayId=null,lastRouteSignature='',placeSearchResults=[],searchPending=false,lastSearchAt=0,mapPickActive=false;
 syncTaskParents(state);
+const sectionOrder=setupSectionOrder(ids=>{
+  if(editingLocked())return;
+  state.sectionOrder=ids;
+  save();
+});
+// Carry the old browser preference into the local draft only, never into someone else's trip.
+if(!sharedTripId&&!Array.isArray(state.sectionOrder)){
+  try{
+    const saved=JSON.parse(localStorage.getItem('travel-plan-section-order-v1'));
+    if(Array.isArray(saved))state.sectionOrder=saved;
+  }catch{}
+}
 const uiState=loadUiState(),collapsedTaskIds=new Set(uiState.collapsedTaskIds);
 const compactDayQuery=window.matchMedia('(max-width:580px)');
 function saveUiState(){try{localStorage.setItem(UI_KEY,JSON.stringify({sections:uiState.sections,collapsedTaskIds:[...collapsedTaskIds],dayExpansion:uiState.dayExpansion}))}catch{}}
@@ -68,6 +94,7 @@ function syncDayState(){
     button.setAttribute('aria-label',`${expanded?'收起':'展开'} ${button.dataset.dateLabel} 行程`);
     document.getElementById(button.getAttribute('aria-controls')).hidden=!expanded;
   });
+  window.tripDriving.refresh();
 }
 function syncSectionState(){
   for(const [section,panel] of Object.entries({flights:'flightList',tasks:'taskList',notices:'noticePanel'})){
@@ -78,24 +105,27 @@ function syncSectionState(){
   }
 }
 function localStateKey(){return sharedTripId?`${KEY}-shared-${sharedTripId}`:KEY}
-function editingLocked(){return readonlyMode||offlineView}
+function editingLocked(){return readonlyMode||(offlineView&&!syncBase)}
 function syncAccessState(){
   const locked=editingLocked();
   document.body.classList.toggle('is-readonly',locked);
-  document.querySelectorAll('[data-flight-complete]').forEach(button=>{button.disabled=locked});
+  sectionOrder.setLocked(locked);
+  document.querySelectorAll('[data-flight-complete],[data-day-complete]').forEach(button=>{button.disabled=locked});
 }
-function showOfflineNotice(savedAt){
+function showOfflineNotice(savedAt,persisted=true){
   offlineView=true;syncAccessState();
   const time=Number.isFinite(savedAt)?new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(savedAt):'上次联网时';
-  $('#offlineNoticeText').textContent=remoteDirty?'当前有尚未同步的修改，已保留在本机；联网后将重试。':`显示 ${time} 保存的行程。暂不能编辑；地图底图需要网络。`;
+  $('#offlineTitle').textContent=editingLocked()?'离线查看':'离线编辑';
+  $('#offlineNoticeText').textContent=editingLocked()?'只读副本 · '+time:
+    !persisted?'本机存储空间不足，请勿关闭页面。':remoteDirty?'修改已保存在本机，联网后自动同步。':'修改将保存在本机，联网后自动同步。';
   $('#offlineNotice').hidden=false;
-  shareStatus('离线查看 · 当前不是云端最新版');
+  shareStatus(editingLocked()?'离线 · 只读':remoteDirty?'离线 · 待同步':'离线 · 可编辑');
 }
 function clearOfflineNotice(){const wasOffline=offlineView;offlineView=false;syncAccessState();$('#offlineNotice').hidden=true;if(wasOffline)mapTileLayer?.redraw()}
-function save(){if(editingLocked())return;syncTaskParents(state);try{localStorage.setItem(localStateKey(),JSON.stringify(state))}catch{alert('浏览器未能保存更改，请检查浏览器存储设置。')}render();scheduleRemoteSave()}
+function save(redraw=true){if(editingLocked())return;syncTaskParents(state);window.tripDriving.invalidate(state);window.tripWeather.prune(state);try{localStorage.setItem(localStateKey(),JSON.stringify(state))}catch{alert('浏览器未能保存更改，请检查浏览器存储设置。')}if(redraw)render();scheduleRemoteSave()}
 let syncTimer=null,syncPromise=null,remoteDirty=false,shareCreating=false,remoteRevision=null,hasConflict=false;
 function shareUrl(id){const url=new URL(location.href);url.searchParams.set('trip',id);url.hash='';return url.toString()}
-function shareStatus(message){$('#shareSyncStatus').hidden=!message;$('#shareSyncStatus').textContent=message;$('#shareDialogStatus').textContent=message;$('#retryShareSave').hidden=!remoteDirty||editingLocked()||hasConflict;$('#reloadCloud').hidden=!hasConflict}
+function shareStatus(message){$('#shareSyncStatus').hidden=!message;$('#shareSyncStatus').textContent=message;$('#shareDialogStatus').textContent=message;$('#retryShareSave').hidden=!remoteDirty||editingLocked()||hasConflict;$('#reloadCloud').hidden=!hasConflict;$('#mergeMine').hidden=!hasConflict||!remoteDirty}
 async function shareRequest(method,data,id){
   const response=await fetch(id?`${SHARE_API}?id=${encodeURIComponent(id)}`:SHARE_API,{method,headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined,cache:'no-store'});
   let result;try{result=await response.json()}catch{throw new Error('服务器响应无效。')}
@@ -105,27 +135,98 @@ async function shareRequest(method,data,id){
 function editCredential(){return shareOwner?.id===sharedTripId?{token:shareOwner.token}:collaborator?.id===sharedTripId?{code:collaborator.code}:null}
 function scheduleRemoteSave(){
   if(!sharedTripId||readonlyMode)return;
-  remoteDirty=true;shareStatus('尚未同步到云端');
-  if(hasConflict)return;
+  remoteDirty=true;
+  const persisted=storePending();
+  if(offlineView||!navigator.onLine){
+    showOfflineNotice(null,persisted);
+    if(navigator.onLine){clearTimeout(syncTimer);syncTimer=setTimeout(reconnectCloud,900)}
+    return;
+  }
+  if(hasConflict){shareStatus('存在编辑冲突，请在「分享行程」中处理。');return}
+  shareStatus('尚未同步到云端');
   clearTimeout(syncTimer);syncTimer=setTimeout(()=>{syncRemote()},700);
 }
+function applyMergedTrip(trip){
+  state=trip;
+  window.tripDriving.invalidate(state);window.tripWeather.prune(state);
+  syncTaskParents(state);
+  try{localStorage.setItem(localStateKey(),JSON.stringify(state))}catch{}
+  storePending();
+  render();
+}
+async function rebaseTrip(preferLocal=false){
+  const latest=await shareRequest('GET',null,sharedTripId);
+  if(!valid(latest.trip))throw new Error('分享的行程数据无效。');
+  if($('#editor').open||sectionOrder.busy()){
+    syncTimer=setTimeout(syncRemote,1600);
+    return false;
+  }
+  const merged=mergeTrip(syncBase,state,latest.trip,preferLocal);
+  if(merged.conflict){
+    hasConflict=true;
+    shareStatus(merged.conflict+'有冲突，修改已留在本机。请在「分享行程」中处理。');
+    return false;
+  }
+  remoteRevision=latest.revision;
+  cacheCloudTrip(sharedTripId,latest.trip,remoteRevision);
+  hasConflict=false;
+  applyMergedTrip(merged.trip);
+  return true;
+}
 async function syncRemote(){
-  if(!sharedTripId||readonlyMode||hasConflict)return false;
+  if(!sharedTripId||readonlyMode||hasConflict||!navigator.onLine)return false;
   if(syncPromise)return syncPromise;
   clearTimeout(syncTimer);syncTimer=null;
   syncPromise=(async()=>{
-    while(remoteDirty){
-      remoteDirty=false;shareStatus('正在同步…');
-      const snapshot=JSON.stringify(state);
-      try{const result=await shareRequest('PUT',{id:sharedTripId,...editCredential(),revision:remoteRevision,trip:JSON.parse(snapshot)});remoteRevision=result.revision;cacheCloudTrip(sharedTripId,JSON.parse(snapshot),remoteRevision)}
-      catch(error){remoteDirty=true;if(error.status===409)hasConflict=true;shareStatus(hasConflict?'云端已有新版本，当前修改仍在本机。请加载云端最新版后再编辑。':`云端同步失败：${error.message}`);return false}
+    let retries=0;
+    if(remoteDirty&&offlineView){
+      try{
+        if(!await rebaseTrip()){
+          if(hasConflict){clearOfflineNotice();shareStatus('离线修改与云端有冲突，请在「分享行程」中处理。')}
+          return false;
+        }
+        clearOfflineNotice();
+      }catch{showOfflineNotice();return false}
     }
-    shareStatus('已同步到云端');
+    while(remoteDirty){
+      if(!navigator.onLine){showOfflineNotice(null,storePending());return false}
+      remoteDirty=false;
+      shareStatus('正在同步…');
+      const snapshot=JSON.parse(JSON.stringify(state));
+      try{
+        const result=await shareRequest('PUT',{id:sharedTripId,...editCredential(),revision:remoteRevision,trip:snapshot});
+        remoteRevision=result.revision;
+        cacheCloudTrip(sharedTripId,snapshot,remoteRevision);
+        if(remoteDirty)storePending();
+      }catch(error){
+        remoteDirty=true;
+        if(!error.status){
+          showOfflineNotice(null,storePending());
+          return false;
+        }
+        if(error.status===403&&collaborator?.id===sharedTripId&&shareOwner?.id!==sharedTripId){
+          readonlyMode=true;syncAccessState();
+          shareStatus('协作码已失效，本机修改待同步。请使用新的协作码加入编辑。');return false;
+        }
+        if(error.status===409&&retries++<3){
+          if($('#editor').open||sectionOrder.busy()){
+            syncTimer=setTimeout(syncRemote,1600);
+            shareStatus('编辑结束后将重新同步');return false;
+          }
+          try{if(await rebaseTrip())continue;return false}catch(e){error=e}
+        }
+        shareStatus('云端同步失败，已保留本机修改。'+error.message);
+        return false;
+      }
+    }
+    try{localStorage.removeItem(pendingKey())}catch{}
+    if(offlineView&&!navigator.onLine)showOfflineNotice(Date.now());
+    else shareStatus(retries?'已合并双方修改并同步':'已同步到云端');
     return true;
   })();
   try{return await syncPromise}finally{syncPromise=null}
 }
-async function loadSharedTrip(){
+async function loadSharedTrip(discard=false){
   $('main').hidden=true;$('#shareLoadState').hidden=false;$('#retryShareLoad').hidden=true;$('#shareLoadMessage').textContent='正在加载分享的行程…';
   try{
     if(collaborator?.id===sharedTripId&&shareOwner?.id!==sharedTripId){
@@ -140,13 +241,38 @@ async function loadSharedTrip(){
     cacheCloudTrip(sharedTripId,state,remoteRevision);
     clearOfflineNotice();
     $('main').hidden=false;$('#shareLoadState').hidden=true;
+    if(!readonlyMode){
+      let pending;
+      try{
+        if(discard===true)localStorage.removeItem(pendingKey());
+        else pending=JSON.parse(localStorage.getItem(pendingKey()));
+      }catch{}
+      if(valid(pending?.base)&&valid(pending?.local)){
+        const merged=mergeTrip(pending.base,pending.local,state);
+        if(merged.conflict){
+          syncBase=pending.base;state=pending.local;hasConflict=true;remoteDirty=true;
+          render();shareStatus(merged.conflict+'有冲突，请在「分享行程」中处理。');return;
+        }
+        applyMergedTrip(merged.trip);scheduleRemoteSave();return;
+      }
+    }
     syncTaskParents(state);render();
     if(!readonlyMode)try{localStorage.setItem(localStateKey(),JSON.stringify(state))}catch{}
-    shareStatus(readonlyMode?'只读分享 · 刷新页面可查看最新修改':'共同编辑 · 已加载云端最新版');
+    shareStatus(readonlyMode?'只读分享 · 自动更新':'共同编辑 · 已加载云端最新版');
   }catch(error){
     const cached=loadCloudCache(sharedTripId);
     if(cached){
       state=cached.trip;remoteRevision=cached.revision||null;
+      syncBase=JSON.parse(JSON.stringify(cached.trip));
+      if(!readonlyMode){
+        try{
+          const pending=JSON.parse(localStorage.getItem(pendingKey()));
+          if(valid(pending?.local)&&valid(pending?.base)){
+            state=pending.local;syncBase=pending.base;remoteDirty=true;
+            remoteRevision=pending.revision||null;
+          }
+        }catch{}
+      }
       if(!Array.isArray(state.notices))state.notices=[];
       if(!Array.isArray(state.places))state.places=[];
       $('main').hidden=false;$('#shareLoadState').hidden=true;
@@ -158,8 +284,9 @@ async function openShare(){
   $('#shareDialog').showModal();$('#shareLinkRow').hidden=true;
   $('#ownerCollabPanel').hidden=offlineView||shareOwner?.id!==sharedTripId;
   $('#joinCollabForm').hidden=offlineView||!readonlyMode||!sharedTripId;
+  if(!sharedTripId&&!navigator.onLine){shareStatus('联网后可生成分享链接。');return}
   if(location.protocol==='file:') {shareStatus('本地文件模式无法生成链接；请使用 Netlify Dev 预览，部署后可正式分享。');return}
-  if(sharedTripId){$('#shareLink').value=shareUrl(sharedTripId);$('#shareLinkRow').hidden=false;shareStatus(offlineView?'离线副本 · 联网后才能加入编辑或生成协作码。':readonlyMode?'这是只读链接。输入协作码可加入编辑。':hasConflict?'云端已有新版本，请先处理冲突。':'已连接云端计划。');return}
+  if(sharedTripId){$('#shareLink').value=shareUrl(sharedTripId);$('#shareLinkRow').hidden=false;shareStatus(offlineView?'离线副本 · 联网后才能加入编辑或生成协作码。':readonlyMode?'这是只读链接。输入协作码可加入编辑。':hasConflict?'存在编辑冲突。选择保留本机冲突内容，或放弃本机修改并加载云端。':'已连接云端计划。');return}
   if(shareCreating)return;
   shareCreating=true;$('#shareButton').disabled=true;
   try{
@@ -225,10 +352,6 @@ $('#editorFields').addEventListener('change',event=>{
   input.placeholder=mode.hint;
   input.setAttribute('aria-label',mode.hint);
 });
-// Keep the stored sequence intact so undoing a check restores its original position.
-function flightOrder(f){
-  return f.completed===true ? (Number.isSafeInteger(f.completedOrder)?f.completedOrder:0) : -1;
-}
 function flightHtml(f){
   const complete=f.completed===true;
   const mode=transportMode(f);
@@ -263,7 +386,7 @@ function taskGroupHtml(t){
 function dayHtml(d){
   const entries=state.expenses.filter(e=>e.dayId===d.id),places=state.places.filter(p=>p.dayId===d.id),summary=totalsText(totals(entries)),dayKey=dayStateKey(d),expanded=isDayExpanded(dayKey);
   const weekday=d.date?new Intl.DateTimeFormat('zh-CN',{weekday:'short',timeZone:'UTC'}).format(new Date(d.date+'T12:00:00Z')):'';
-  return`<article class="day" id="day-${esc(d.id)}"><div class="day-top"><div class="day-date"><b>${dateLabel(d.date)}</b><small>${weekday}</small></div><button class="day-toggle" type="button" data-day-toggle="${esc(dayKey)}" data-date-label="${dateLabel(d.date)}" aria-expanded="${expanded}" aria-controls="day-details-${esc(d.id)}" aria-label="${expanded?'收起':'展开'} ${dateLabel(d.date)} 行程"><span class="day-heading"><strong>${esc(d.route||'路线待填写')}</strong><span class="wx-summary"></span><small>消费 · ${esc(summary)}</small></span><span class="toggle-indicator">${icon('chevron')}</span></button></div><div class="day-details" id="day-details-${esc(d.id)}" ${expanded?'':'hidden'}><div class="wx-detail"></div><div class="day-plan-row"><p>${esc(d.plan||'点击编辑填写当天安排')}</p><div class="day-actions">${actionButtons('day',d.id)}</div></div>${d.stay?`<div class="day-stay">${icon('pin')} 住宿：${esc(d.stay)}</div>`:''}<div class="place-block"><div class="place-top"><strong>地点</strong><button class="add-small" data-kind="place" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加地点</button></div>${places.length?`<ol class="place-list">${places.map((p,i)=>`<li class="place-row"><span class="place-name">${esc(p.name)}</span><div class="place-actions"><button type="button" class="icon-button" data-place-move="up" data-id="${esc(p.id)}" aria-label="上移 ${esc(p.name)}" ${i===0?'disabled':''}>${icon('up')}</button><button type="button" class="icon-button" data-place-move="down" data-id="${esc(p.id)}" aria-label="下移 ${esc(p.name)}" ${i===places.length-1?'disabled':''}>${icon('down')}</button>${actionButtons('place',p.id)}</div></li>`).join('')}</ol>`:''}</div><div class="expense-block"><div class="expense-top"><strong>消费</strong><span class="expense-total">${esc(summary)}</span><button class="add-small" data-kind="expense" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加消费</button></div>${entries.length?`<div class="expense-head"><span>类别</span><span>消费项目名称</span><span style="text-align:right">金额</span><span></span></div>${entries.map(e=>`<div class="expense-row"><span class="category">${esc(e.category)}</span><span class="name">${esc(e.name)}</span><span class="amount">${money(e.cents,e.currency)}</span><span class="row-actions">${actionButtons('expense',e.id)}</span></div>`).join('')}`:''}</div></div></article>`;
+  return`<article class="day${d.date===today?' today':''}${d.completed?' day-complete':''}" id="day-${esc(d.id)}"><div class="day-top"><div class="day-date"><b>${dateLabel(d.date)}</b><small>${d.date===today?'今天':weekday}</small></div><button class="day-toggle" type="button" data-day-toggle="${esc(dayKey)}" data-date-label="${dateLabel(d.date)}" aria-expanded="${expanded}" aria-controls="day-details-${esc(d.id)}" aria-label="${expanded?'收起':'展开'} ${dateLabel(d.date)} 行程"><span class="day-heading"><strong>${esc(d.route||'路线待填写')}</strong><span class="wx-summary"></span><small>消费 · ${esc(summary)}</small></span><span class="toggle-indicator">${icon('chevron')}</span></button>${dayStatus(d)}</div><div class="day-details" id="day-details-${esc(d.id)}" ${expanded?'':'hidden'}><div class="wx-detail"></div><div class="day-plan-row"><p>${esc(d.plan||'点击编辑填写当天安排')}</p><div class="day-actions">${actionButtons('day',d.id)}</div></div>${d.stay?`<div class="day-stay">${icon('pin')} 住宿：${esc(d.stay)}</div>`:''}<div class="place-block"><div class="place-top"><strong>地点</strong><button class="add-small" data-kind="place" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加地点</button></div>${places.length?`<ol class="place-list">${places.map((p,i)=>`<li class="place-row"><span class="place-name">${esc(p.name)}</span>${placeLink(p)}<div class="place-actions"><button type="button" class="icon-button" data-place-move="up" data-id="${esc(p.id)}" aria-label="上移 ${esc(p.name)}" ${i===0?'disabled':''}>${icon('up')}</button><button type="button" class="icon-button" data-place-move="down" data-id="${esc(p.id)}" aria-label="下移 ${esc(p.name)}" ${i===places.length-1?'disabled':''}>${icon('down')}</button>${actionButtons('place',p.id)}</div></li>`).join('')}</ol>`:''}${places.length>=2?`<div class="drive-box" data-drive-day="${esc(d.id)}" aria-live="polite"></div>`:''}</div>${bookingHtml(d.id)}<div class="expense-block"><div class="expense-top"><strong>消费</strong><span class="expense-total">${esc(summary)}</span><button class="add-small" data-kind="expense" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加消费</button></div>${entries.length?`<div class="expense-head"><span>类别</span><span>消费项目名称</span><span style="text-align:right">金额</span><span></span></div>${entries.map(e=>`<div class="expense-row"><span class="category">${esc(e.category)}</span><span class="name">${esc(e.name)}</span><span class="amount">${money(e.cents,e.currency)}</span><span class="row-actions">${actionButtons('expense',e.id)}</span></div>`).join('')}`:''}</div></div></article>`;
 }
 function orderedPlaces(){
   const days=state.days.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
@@ -294,7 +417,7 @@ function renderMap(forceFit=false){
     mapTileLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(mapInstance);
     mapRouteLayer=L.layerGroup().addTo(mapInstance);
     mapLayer=L.layerGroup().addTo(mapInstance);
-    mapInstance.on('click',event=>{if(!mapPickActive||editing?.kind!=='place')return;editing.lat=event.latlng.lat;editing.lng=event.latlng.lng;finishMapPick('已在地图上选点，可以保存。')});
+    mapInstance.on('click',event=>{if(!mapPickActive||editing?.kind!=='place')return;editing.lat=event.latlng.lat;editing.lng=event.latlng.lng;$('#field-city').value=window.tripCities.nearby(editing.lat,editing.lng);finishMapPick('已在地图上选点，可以保存。')});
   }
   const signature=JSON.stringify([mapFocusDayId,points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng])]);
   if(signature===lastRouteSignature){if(forceFit)fitMapPoints(activePoints);return}
@@ -316,29 +439,38 @@ function renderMap(forceFit=false){
   points.forEach(({day,place},index)=>{
     const muted=mapFocusDayId&&day.id!==mapFocusDayId;
     const markerIcon=L.divIcon({className:'map-marker-wrap',html:`<span class="map-marker${index===0?' start':''}${index===points.length-1?' end':''}${muted?' is-muted':''}${mapFocusDayId&&!muted?' is-focused':''}">${index+1}</span>`,iconSize:[30,30],iconAnchor:[15,15]});
-    const destination=encodeURIComponent(`${coordinates[index][0]},${coordinates[index][1]}`);
-    const googleUrl=`https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving&dir_action=navigate`;
+    const googleUrl=navigationUrl(coordinates[index].join(','));
     L.marker(coordinates[index],{icon:markerIcon,opacity:muted?0.55:1,zIndexOffset:muted?-1000:0}).addTo(mapLayer).bindPopup(`<div class="map-popup"><strong>${esc(place.name)}</strong><small>${esc(dateLabel(day.date))}</small><div class="map-popup-actions"><button type="button" class="map-day-link" data-map-day="${esc(day.id)}">当天行程</button><a class="map-google-link" href="${googleUrl}" target="_blank" rel="noopener noreferrer">Google 地图导航 ↗</a></div></div>`);
   });
   fitMapPoints(activePoints);
 }
 function render(){
+  if(!Array.isArray(state.bookings))state.bookings=[];
+  sectionOrder.apply(state.sectionOrder);
   $('#tripTitle').textContent=state.trip.title||'旅行计划';
   $('#tripDates').textContent=state.trip.start&&state.trip.end?`${dateLabel(state.trip.start)} — ${dateLabel(state.trip.end)}`:state.trip.start||state.trip.end?`${state.trip.start?dateLabel(state.trip.start):'未设置'} — ${state.trip.end?dateLabel(state.trip.end):'未设置'}`:'未设置';
   $('#tripDestination').textContent=state.trip.destination||'未设置';
   $('#totalSummary').textContent=totalsText(totals(state.expenses));
-  const flights=state.flights.slice().sort((a,b)=>flightOrder(a)-flightOrder(b));
+  const flights=cardsByCompletion(state.flights);
   $('#flightList').innerHTML=flights.length?flights.map(flightHtml).join(''):`<div class="empty">暂无出行安排</div>`;
-  $('#dayList').innerHTML=state.days.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(dayHtml).join('');
+  $('#dayList').innerHTML=cardsByCompletion(state.days,true).map(dayHtml).join('');
   const roots=state.tasks.filter(t=>!t.parentId||!state.tasks.some(parent=>parent.id===t.parentId));
   $('#taskList').innerHTML=roots.length?roots.map(taskGroupHtml).join(''):`<div class="empty">${editingLocked()?'暂无准备事项':'暂无准备事项，点击“添加事项”。'}</div>`;
   $('#noticeList').innerHTML=state.notices.length?state.notices.map(n=>`<div class="notice-item">${icon('note')}<div class="notice-main"><strong>${esc(n.name)}</strong>${n.note?`<small>${esc(n.note)}</small>`:''}</div><div class="notice-actions">${actionButtons('notice',n.id)}</div></div>`).join(''):`<div class="empty">${editingLocked()?'暂无注意事项':'暂无注意事项，点击“添加提醒”。'}</div>`;
   syncSectionState();
   syncDayState();
+  updateToday();
   refreshWeather();
   renderMap();
 }
-function refreshWeather(){window.tripWeather?.render(state.days,state.places)}
+function saveWeatherHistory(additions){
+  if(editingLocked())return;
+  state.weatherHistory={...state.weatherHistory,...additions};
+  save(false);
+}
+function refreshWeather(){
+  window.tripWeather.render(state.days,state.places,state.weatherHistory,saveWeatherHistory);
+}
 window.addEventListener('online',refreshWeather);
 window.addEventListener('offline',refreshWeather);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWeather()});
@@ -348,13 +480,14 @@ const schemas={
   flight:{title:'出行信息',fields:[['date','出发日期','date',true],['arrivalDate','抵达日期','date',false],['from','出发地','text',true],['to','目的地','text',true],['departure','出发时间','time',false],['arrival','抵达时间','time',false],['note','备注','text',false]]},
   day:{title:'每日行程',fields:[['date','日期','date',true],['route','路线 / 标题','text',false],['plan','当天安排','textarea',false],['stay','住宿地点','text',false]]},
   place:{title:'行程地点',fields:[['name','地点名称','text',true]]},
+  booking:{title:'预订信息'},
   expense:{title:'消费',fields:[['category','类别','select',true],['name','消费项目名称','text',true],['amount','金额','number',true],['currency','币种','currency',true]]},
   task:{title:'准备事项',fields:[['name','事项名称','text',true],['note','备注','text',false]]},
   notice:{title:'注意事项',fields:[['name','事项名称','text',true],['note','补充说明','textarea',false]]}
 };
-function collection(kind){return kind==='flight'?state.flights:kind==='day'?state.days:kind==='expense'?state.expenses:kind==='place'?state.places:kind==='notice'?state.notices:state.tasks}
+function collection(kind){return kind==='booking'?state.bookings:kind==='flight'?state.flights:kind==='day'?state.days:kind==='expense'?state.expenses:kind==='place'?state.places:kind==='notice'?state.notices:state.tasks}
 function fieldHtml([name,label,type,required],value){
-  const req=required?'required':'',full=['title','plan','note','name'].includes(name)?' full':'',id=`field-${name}`;
+  const req=required?'required':'',full=['title','plan','note','name','url'].includes(name)?' full':'',id=`field-${name}`;
   let control='';
   if(type==='textarea')control=`<textarea id="${id}" name="${name}" ${req}>${esc(value)}</textarea>`;
   else if(type==='select')control=`<select id="${id}" name="${name}" ${req}>${categories.map(c=>`<option value="${c}" ${value===c?'selected':''}>${c}</option>`).join('')}<option value="__custom__" ${!categories.includes(value)?'selected':''}>自定义类别…</option></select><input id="field-customCategory" name="customCategory" type="text" maxlength="30" placeholder="输入自定义类别" value="${categories.includes(value)?'':esc(value)}" ${categories.includes(value)?'hidden':''}>`;
@@ -370,7 +503,8 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
   editing={kind,action,id,dayId,parentId};
   $('#editorOverline').textContent=action==='add'?'新增':'编辑';
   $('#editorTitle').textContent=kind==='task'&&(parentId||item?.parentId)?'准备子项':schemas[kind].title;
-  $('#editor').classList.toggle('flight-editor-dialog',kind==='flight');
+  $('#editor').classList.toggle('flight-editor-dialog',kind==='flight'||kind==='booking');
+  $('#editor').classList.toggle('booking-dialog',kind==='booking');
   if(kind==='flight'){
     const fields=Object.fromEntries(schemas.flight.fields.map(field=>[field[0],field]));
     const flightField=(name,label)=>fieldHtml(label?[name,label,fields[name][2],fields[name][3]]:fields[name],item?.[name]??'');
@@ -378,7 +512,7 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
     $('#editorFields').innerHTML=`<div class="flight-editor-route">${transportField(item)}${flightField('from')}${flightField('to')}</div><div class="flight-editor-times"><fieldset class="flight-editor-leg"><legend>出发</legend><div class="flight-editor-date-time">${flightField('date','日期')}${flightField('departure','时间')}</div></fieldset><fieldset class="flight-editor-leg"><legend>抵达</legend><div class="flight-editor-date-time">${flightField('arrivalDate','日期')}${flightField('arrival','时间')}</div></fieldset></div>${flightField('note')}`;
   }else{
     $('#editorFields').classList.remove('flight-editor-fields');
-    $('#editorFields').innerHTML=schemas[kind].fields.map(field=>fieldHtml(field,field[0]==='amount'&&item?(item.cents/100).toFixed(2):item?.[field[0]]??(field[0]==='category'?'餐饮':field[0]==='currency'?'NZD':''))).join('');
+    $('#editorFields').innerHTML=kind==='booking'?bookingFields(item):schemas[kind].fields.map(field=>fieldHtml(field,field[0]==='amount'&&item?(item.cents/100).toFixed(2):item?.[field[0]]??(field[0]==='category'?'餐饮':field[0]==='currency'?'NZD':''))).join('');
   }
   if(kind==='place'){
     editing.dayId=item?.dayId||dayId;
@@ -387,8 +521,10 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
     placeSearchResults=[];
     $('#editorFields').insertAdjacentHTML('beforeend',`<div class="field full"><label for="placeQuery">搜索新西兰地点</label><div class="place-search"><input id="placeQuery" type="search" autocomplete="off"><button class="button subtle" id="searchPlace" type="button">搜索</button></div><div id="placeSearchStatus" class="place-search-status" role="status">${item?'已选定位，可重新搜索更换。':'搜索并选择地点后保存。'}</div><div id="placeSearchResults" class="place-search-results"></div><div class="place-search-foot"><button type="button" id="pickOnMap">在地图上选点</button><span>地点数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></div></div>`);
     $('#placeQuery').value=item?.name||'';
+    $('#editorFields').insertAdjacentHTML('beforeend','<div class="field full"><label for="field-city">城市 / 城镇</label><input id="field-city" name="city" type="text" maxlength="80" placeholder="自动识别，可修改"></div>');
+    if(item)$('#field-city').value=window.tripCities.cityFor(item);
   }
-  if(kind==='expense')$('#field-customCategory').required=$('#field-category').value==='__custom__';
+  if(kind==='expense'||kind==='booking')$('#field-customCategory').required=$('#field-category').value==='__custom__';
   $('#editor').showModal();
   $('#closeEditor').focus({preventScroll:true});
 }
@@ -400,8 +536,9 @@ async function searchPlace(){
   if(Date.now()-lastSearchAt<1100){status.textContent='请稍后再搜索。';return}
   lastSearchAt=Date.now();searchPending=true;$('#searchPlace').disabled=true;status.textContent='正在搜索…';results.innerHTML='';
   try{
+    if(!navigator.onLine){status.textContent='地点搜索需要联网。';return}
     const url=new URL('https://nominatim.openstreetmap.org/search');
-    url.search=new URLSearchParams({q:query,format:'jsonv2',countrycodes:'nz',limit:'5','accept-language':'zh-CN,en'}).toString();
+    url.search=new URLSearchParams({q:query,format:'jsonv2',addressdetails:'1',countrycodes:'nz',limit:'5','accept-language':'zh-CN,en'}).toString();
     const response=await fetch(url,{headers:{Accept:'application/json'}});
     if(!response.ok)throw new Error('search failed');
     placeSearchResults=await response.json();
@@ -418,9 +555,9 @@ function finishMapPick(message){
 function remove(kind,id){
   if(editingLocked())return;
   const list=collection(kind),item=list.find(x=>x.id===id);if(!item)return;
-  const extra=kind==='day'?' 这一天的地点和消费记录也会一并删除。':kind==='task'&&!item.parentId&&state.tasks.some(t=>t.parentId===id)?' 其子项也会一并删除。':'';
+  const extra=kind==='booking'&&state.expenses.some(e=>e.id==='booking-'+id)?' 已记账的消费会保留。':kind==='day'?' 这一天的地点、预订和消费记录也会一并删除。':kind==='task'&&!item.parentId&&state.tasks.some(t=>t.parentId===id)?' 其子项也会一并删除。':'';
   if(!confirm(kind==='expense'?'确定删除这笔消费吗？':'确定删除这条记录吗？'+extra))return;
-  if(kind==='day'){state.expenses=state.expenses.filter(e=>e.dayId!==id);state.places=state.places.filter(p=>p.dayId!==id);delete uiState.dayExpansion[dayStateKey(item)];saveUiState()}
+  if(kind==='day'){state.bookings=state.bookings.filter(b=>b.dayId!==id);state.expenses=state.expenses.filter(e=>e.dayId!==id);state.places=state.places.filter(p=>p.dayId!==id);delete uiState.dayExpansion[dayStateKey(item)];saveUiState()}
   if(kind==='task'&&!item.parentId){for(let i=list.length-1;i>=0;i--)if(list[i].parentId===id)list.splice(i,1);collapsedTaskIds.delete(id);saveUiState()}
   const index=list.findIndex(x=>x.id===id);list.splice(index,1);save();flash('已删除');
 }
@@ -430,13 +567,7 @@ document.addEventListener('click',ev=>{
     if(editingLocked())return;
     const flight=state.flights.find(f=>f.id===status.dataset.flightComplete);
     if(!flight)return;
-    if(flight.completed===true){
-      flight.completed=false;
-      delete flight.completedOrder;
-    }else{
-      flight.completedOrder=state.flights.reduce((last,f)=>Math.max(last,flightOrder(f)),0)+1;
-      flight.completed=true;
-    }
+    toggleCompletion(state.flights,flight);
     save();
     if(ev.detail===0)$('[data-flight-complete="'+CSS.escape(flight.id)+'"]')?.focus();
     return;
@@ -452,6 +583,7 @@ document.addEventListener('click',ev=>{
   const result=ev.target.closest('[data-place-result]');if(result&&editing?.kind==='place'){
     const chosen=placeSearchResults[Number(result.dataset.placeResult)];if(!chosen)return;
     editing.lat=Number(chosen.lat);editing.lng=Number(chosen.lon);
+    $('#field-city').value=window.tripCities.fromResult(chosen);
     if(editing.action==='add'||!$('#field-name').value.trim())$('#field-name').value=chosen.name||String(chosen.display_name||'').split(',')[0];
     $('#placeSearchStatus').textContent=`已选：${chosen.display_name}`;
     $('#placeSearchResults').innerHTML='';return;
@@ -489,12 +621,37 @@ $('#editorForm').addEventListener('submit',ev=>{ev.preventDefault();if(!editing|
     const lat=editing.lat,lng=editing.lng,selectedDay=editing.dayId;
     if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){$('#placeSearchStatus').textContent='请先搜索并选择地点。';return}
     if(!state.days.some(d=>d.id===selectedDay))return;
-    const record={id:action==='edit'?id:uid(),dayId:selectedDay,name:values.name,lat,lng};
+    const record={id:action==='edit'?id:uid(),dayId:selectedDay,name:values.name,city:values.city,lat,lng};
     const list=state.places;if(action==='edit')list[list.findIndex(p=>p.id===id)]=record;else list.push(record);
   }
+  else if(kind==='booking'){if(!submitBooking(values,editing))return}
   else if(kind==='expense'){const num=Number(values.amount),cents=Math.round(num*100);const category=values.category==='__custom__'?values.customCategory:values.category;if(!Number.isSafeInteger(cents)||cents<=0||!category){alert('请检查消费金额和类别。');return}const record={id:action==='edit'?id:uid(),dayId:action==='edit'?state.expenses.find(e=>e.id===id)?.dayId:dayId,category,name:values.name,cents,currency:values.currency};if(!record.dayId)return;const list=state.expenses;if(action==='edit')list[list.findIndex(e=>e.id===id)]=record;else list.push(record)}
-  else{const list=collection(kind);if(kind==='day'&&list.some(d=>d.date===values.date&&d.id!==id)){alert('这个日期已经在行程中。');return}const record={...values,id:action==='edit'?id:uid()};if(kind==='task'){const prior=action==='edit'?list.find(t=>t.id===id):null;record.done=prior?!!prior.done:false;record.parentId=prior?.parentId||parentId||null}if(kind==='day'&&action==='edit'){const prior=list.find(d=>d.id===id),oldKey=dayStateKey(prior),newKey=dayStateKey(record);if(oldKey!==newKey&&Object.prototype.hasOwnProperty.call(uiState.dayExpansion,oldKey)){uiState.dayExpansion[newKey]=uiState.dayExpansion[oldKey];delete uiState.dayExpansion[oldKey];saveUiState()}}if(action==='edit')list[list.findIndex(x=>x.id===id)]=record;else list.push(record)}
-  $('#editor').close();editing=null;save();flash('已保存')
+  else{
+    const list=collection(kind);
+    if(kind==='day'&&list.some(d=>d.date===values.date&&d.id!==id)){
+      alert('这个日期已经在行程中。');return;
+    }
+    const index=action==='edit'?list.findIndex(item=>item.id===id):-1;
+    if(action==='edit'&&index<0)return;
+    const prior=list[index];
+    // Keep the completion status and its ordering when editing dates or details.
+    const record={...prior,...values,id:prior?.id??uid()};
+    if(kind==='task'){
+      record.done=!!prior?.done;
+      record.parentId=prior?.parentId||parentId||null;
+    }
+    if(kind==='day'&&prior){
+      const oldKey=dayStateKey(prior),newKey=dayStateKey(record);
+      if(oldKey!==newKey&&Object.prototype.hasOwnProperty.call(uiState.dayExpansion,oldKey)){
+        uiState.dayExpansion[newKey]=uiState.dayExpansion[oldKey];
+        delete uiState.dayExpansion[oldKey];
+        saveUiState();
+      }
+    }
+    if(prior)list[index]=record;
+    else list.push(record);
+  }
+  $('#editor').close();editing=null;save();flash(offlineView?'已保存到本机，待同步':'已保存')
 });
 $('#closeEditor').addEventListener('click',()=>$('#editor').close());
 $('#cancelEditor').addEventListener('click',()=>$('#editor').close());
@@ -505,12 +662,20 @@ $('#copyShareLink').addEventListener('click',async()=>{
   const value=$('#shareLink').value;
   try{await navigator.clipboard.writeText(value);shareStatus('链接已复制 · 对方只能查看')}catch{$('#shareLink').select();shareStatus('请手动复制已选中的链接。')}
 });
+$('#mergeMine').onclick=async()=>{
+  if(!hasConflict||!remoteDirty||editingLocked())return;
+  if(!confirm('冲突部分采用本机内容，其他修改自动合并。确定继续吗？'))return;
+  $('#mergeMine').disabled=true;
+  try{if(await rebaseTrip(true))await syncRemote()}
+  catch(error){shareStatus('合并失败，已保留本机修改。'+error.message)}
+  finally{$('#mergeMine').disabled=false}
+};
 $('#retryShareSave').addEventListener('click',()=>syncRemote());
 $('#retryShareLoad').addEventListener('click',loadSharedTrip);
-$('#reloadCloud').addEventListener('click',()=>{if(confirm('加载云端最新版会放弃当前页面尚未同步的修改。确定继续吗？')){clearTimeout(syncTimer);loadSharedTrip();$('#shareDialog').close()}});
+$('#reloadCloud').addEventListener('click',()=>{if(confirm('加载云端最新版会放弃当前页面尚未同步的修改。确定继续吗？')){clearTimeout(syncTimer);loadSharedTrip(true);$('#shareDialog').close()}});
 $('#createCollabCode').addEventListener('click',async()=>{
   if(offlineView||!shareOwner||shareOwner.id!==sharedTripId)return;
-  if(remoteDirty&&!await syncRemote())return;
+  if((remoteDirty||syncPromise)&&!await syncRemote())return;
   const button=$('#createCollabCode');button.disabled=true;
   try{
     const result=await shareRequest('PATCH',{action:'invite',id:sharedTripId,token:shareOwner.token,revision:remoteRevision});
@@ -532,10 +697,12 @@ $('#joinCollabForm').addEventListener('submit',async event=>{
   }catch(error){shareStatus(`加入失败：${error.message}`)}finally{button.disabled=false}
 });
 async function refreshCloudIfClean(force=false){
-  if(!sharedTripId||remoteDirty||hasConflict||$('#editor').open||(!force&&document.hidden))return;
+  const busy=()=>remoteDirty||syncPromise||hasConflict||$('#editor').open||sectionOrder.busy();
+  if(!sharedTripId||!navigator.onLine||$('main').hidden||busy()||(!force&&document.hidden))return;
+  const revision=remoteRevision;
   try{
     const result=await shareRequest('GET',null,sharedTripId);
-    if(!valid(result.trip))return;
+    if(busy()||revision!==remoteRevision||!valid(result.trip))return;
     const wasOffline=offlineView;
     cacheCloudTrip(sharedTripId,result.trip,result.revision);
     clearOfflineNotice();
@@ -546,23 +713,41 @@ async function refreshCloudIfClean(force=false){
     syncTaskParents(state);render();
     if(!readonlyMode)try{localStorage.setItem(localStateKey(),JSON.stringify(state))}catch{}
     shareStatus(readonlyMode?'只读分享 · 已更新为最新内容':'云端有更新 · 已刷新行程');
-  }catch{}
+  }catch(error){
+    if(!error.status&&!offlineView&&!busy())showOfflineNotice(loadCloudCache(sharedTripId)?.savedAt);
+  }
 }
 async function reconnectCloud(){
-  if(!sharedTripId)return;
-  if(remoteDirty&&readonlyMode===false){if(!await syncRemote())return}
+  if(!sharedTripId||!navigator.onLine||$('main').hidden||syncPromise||sectionOrder.busy()||$('#editor').open)return;
+  if(offlineView&&!remoteDirty&&!hasConflict&&!readonlyMode&&collaborator?.id===sharedTripId&&shareOwner?.id!==sharedTripId){
+    try{await shareRequest('PATCH',{action:'join',id:sharedTripId,code:collaborator.code})}
+    catch(error){
+      if(error.status!==403)return;
+      readonlyMode=true;syncAccessState();
+    }
+  }
+  if(hasConflict){clearOfflineNotice();shareStatus('存在编辑冲突，请在「分享行程」中处理。');return}
+  if(remoteDirty&&!readonlyMode){await syncRemote();return}
   await refreshCloudIfClean(true);
 }
 $('#retryOffline').addEventListener('click',reconnectCloud);
-setInterval(refreshCloudIfClean,15000);
-window.addEventListener('focus',()=>{if(offlineView)reconnectCloud();else refreshCloudIfClean()});
+function checkCloud(){
+  if(document.hidden)return;
+  if(offlineView)reconnectCloud();
+  else refreshCloudIfClean();
+}
+setInterval(checkCloud,15000);
+window.addEventListener('focus',checkCloud);
 window.addEventListener('online',reconnectCloud);
+$('#editor').addEventListener('close',()=>{if(offlineView&&navigator.onLine)reconnectCloud()});
 window.addEventListener('offline',()=>{
   if(!sharedTripId||$('main').hidden)return;
-  if($('#editor').open)$('#editor').close();
-  const cached=loadCloudCache(sharedTripId);showOfflineNotice(cached?.savedAt);
+  flash(readonlyMode?'已切换至离线查看':'已切换至离线编辑');
+  clearTimeout(syncTimer);
+  const cached=loadCloudCache(sharedTripId);
+  showOfflineNotice(cached?.savedAt, !remoteDirty||storePending());
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&offlineView)reconnectCloud()});
+document.addEventListener('visibilitychange',checkCloud);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 syncAccessState();
 if(sharedTripId)loadSharedTrip();else render();

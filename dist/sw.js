@@ -1,10 +1,20 @@
-const CACHE_NAME = 'travel-plan-shell-v11-transport-modes';
+const CACHE_NAME = 'travel-plan-shell-v17-weather-history';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './refinements.css',
   './app.js',
+  './itinerary.js',
+  './merge.js',
+  './install.js',
+  './manifest.webmanifest',
+  './icon-180.png',
+  './icon-192.png',
+  './icon-512.png',
+  './driving.js',
+  './place-directory.js',
+  './cities.js',
   './weather.js',
   './section-order.js',
   './vendor/leaflet/leaflet.css',
@@ -37,7 +47,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(fetch(request).catch(async () => (await caches.match('./index.html')) || Response.error()));
     return;
   }
-  event.respondWith(fetch(request).then(response => {
+  event.respondWith(fetch(request,{cache:'no-cache'}).then(response => {
     if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
     return response;
   }).catch(async () => (await caches.match(request)) || Response.error()));

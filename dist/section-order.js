@@ -1,5 +1,4 @@
-(() => {
-  const storageKey = 'travel-plan-section-order-v1';
+function setupSectionOrder(onChange) {
   const main = document.querySelector('main');
   const nav = document.querySelector('.topbar nav');
   const sections = [...main.querySelectorAll(':scope > .section')];
@@ -7,17 +6,19 @@
   const grip = '<svg aria-hidden="true"><use href="#i-grip"/></svg>';
   const label = section => section.querySelector('h2').textContent.trim();
   let order = sections.slice();
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(saved)) {
-      const known = new Map(sections.map(s=>[s.id,s]));
-      order = [...new Set([...saved.map(id=>known.get(id)).filter(Boolean),...sections])];
-      for (const section of order) {
-        main.append(section);
-        nav.append(links.get(section.id));
-      }
+  let locked = false;
+  const known = new Map(sections.map(s=>[s.id,s]));
+  function apply(ids) {
+    const saved = Array.isArray(ids) ? ids : [];
+    // Ignore stale IDs and include new sections without persisting a remote render.
+    const next = [...new Set([...saved.map(id=>known.get(id)).filter(Boolean),...sections])];
+    if (next.every((section,i)=>section===order[i])) return;
+    order = next;
+    for (const section of order) {
+      main.append(section);
+      nav.append(links.get(section.id));
     }
-  } catch {}
+  }
 
   const panel = document.createElement('dialog');
   panel.className = 'order-panel';
@@ -29,7 +30,7 @@
 
   function move(section,to) {
     const from = order.indexOf(section);
-    if (from===to) return;
+    if (locked || from===to) return;
     const head = section.querySelector('.section-head');
     const before = head.getBoundingClientRect().top;
     order.splice(from,1);
@@ -44,11 +45,7 @@
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       head.animate([{backgroundColor:'#dceee5',borderRadius:'10px'}, {backgroundColor:'transparent',borderRadius:'10px'}],650);
     }
-    try {
-      localStorage.setItem(storageKey,JSON.stringify(order.map(s=>s.id)));
-    } catch {
-      flash('排序已调整，浏览器未能保存');
-    }
+    onChange(order.map(s=>s.id));
   }
 
   function showList(section,dragging) {
@@ -159,11 +156,11 @@
     handle.title = '长按拖动排序，或点击选择位置';
     handle.setAttribute('aria-label','调整'+label(section)+'的位置');
     handle.setAttribute('aria-haspopup','dialog');
-    handle.onclick = () => showList(section,false);
+    handle.onclick = () => { if (!locked) showList(section,false) };
     head.prepend(handle);
     for (const target of [handle,head.querySelector('h2')]) {
       target.addEventListener('pointerdown',e=>{
-        if (e.button!==0 || !e.isPrimary || panel.open) return;
+        if (locked || e.button!==0 || !e.isPrimary || panel.open) return;
         const from = order.indexOf(section);
         drag = {section,target,from,to:from,id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(start,400)};
       });
@@ -182,4 +179,15 @@
   document.addEventListener('keydown',e=>{if (drag && e.key==='Escape') finish(false)});
   window.addEventListener('blur',()=>finish(false));
   window.addEventListener('resize',()=>finish(false));
-})();
+  return {
+    apply,
+    busy: () => !!drag || panel.open,
+    setLocked(value) {
+      locked = value;
+      if (locked) {
+        finish(false);
+        if (panel.open) panel.close();
+      }
+    }
+  };
+}

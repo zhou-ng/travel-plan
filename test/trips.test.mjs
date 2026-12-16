@@ -22,7 +22,8 @@ test('share links read the trip but never expose the edit token', async () => {
       return { modified: true, etag };
     }
   }));
-  const created = await handler(request('POST', { trip: sample() }));
+  const initial = { ...sample(), sectionOrder: ['days','map','notices','flights','tasks'] };
+  const created = await handler(request('POST', { trip: initial }));
   assert.equal(created.status, 201);
   const { id, token } = await created.json();
   assert.match(id, /^[A-Za-z0-9_-]{12}$/);
@@ -32,7 +33,7 @@ test('share links read the trip but never expose the edit token', async () => {
   const viewed = await handler(request('GET', null, id));
   assert.equal(viewed.status, 200);
   const viewedData = await viewed.json();
-  assert.deepEqual(viewedData.trip, sample());
+  assert.deepEqual(viewedData.trip, initial);
   assert.match(viewedData.revision, /^[a-f0-9]{32}$/);
 
   const denied = await handler(request('PUT', { id, token: '0'.repeat(64), trip: { ...sample(), trip: { title: '篡改' } } }));
@@ -57,9 +58,14 @@ test('share links read the trip but never expose the edit token', async () => {
   assert.equal((await handler(request('PATCH', { action: 'join', id, code: '0'.repeat(32) }))).status, 403);
   const stale = await handler(request('PUT', { id, code, revision: ownerRevision, trip: sample() }));
   assert.equal(stale.status, 409);
-  const collaboratorUpdate = await handler(request('PUT', { id, code, revision, trip: { ...sample(), trip: { title: '共同编辑' } } }));
+  const sectionOrder = ['map','tasks','days','flights','notices'];
+  const collaboratorUpdate = await handler(request('PUT', { id, code, revision, trip: { ...savedTrip, sectionOrder } }));
   assert.equal(collaboratorUpdate.status, 200);
-  assert.equal(records.get(id).data.trip.trip.title, '共同编辑');
+  const afterReorder = await (await handler(request('GET', null, id))).json();
+  assert.deepEqual(afterReorder.trip, { ...savedTrip, sectionOrder });
+  const separate = await (await handler(request('POST', { trip: sample() }))).json();
+  const other = await (await handler(request('GET', null, separate.id))).json();
+  assert.deepEqual(other.trip, sample());
 });
 
 test('rejects malformed ids and malformed trip data', async () => {
