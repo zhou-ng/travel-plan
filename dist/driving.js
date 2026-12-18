@@ -60,7 +60,7 @@ window.tripDriving=(()=>{
     }catch{errors.set(key,'路线服务暂不可用')}
     finally{clearTimeout(timeout);forced.delete(id);pending='';refresh()}
   }
-  const attribution='<small class="drive-source">估算不含停留与实时路况 · <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">OSRM</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">纠错</a></small>';
+  const attribution='<small class="drive-source">估算不含停留和拥堵时间 · <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">OSRM</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">纠错</a></small>';
   function resultHtml(places,result,open,waiting,error){
     const {legs,savedAt}=result;
     const total=legs.reduce(([d,t],[m,s])=>[d+m,t+s],[0,0]);

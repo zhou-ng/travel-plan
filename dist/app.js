@@ -157,7 +157,7 @@ function applyMergedTrip(trip){
 async function rebaseTrip(preferLocal=false){
   const latest=await shareRequest('GET',null,sharedTripId);
   if(!valid(latest.trip))throw new Error('分享的行程数据无效。');
-  if($('#editor').open||sectionOrder.busy()){
+  if($('#editor').open||$('#confirmDialog').open||sectionOrder.busy()){
     syncTimer=setTimeout(syncRemote,1600);
     return false;
   }
@@ -209,7 +209,7 @@ async function syncRemote(){
           shareStatus('协作码已失效，本机修改待同步。请使用新的协作码加入编辑。');return false;
         }
         if(error.status===409&&retries++<3){
-          if($('#editor').open||sectionOrder.busy()){
+          if($('#editor').open||$('#confirmDialog').open||sectionOrder.busy()){
             syncTimer=setTimeout(syncRemote,1600);
             shareStatus('编辑结束后将重新同步');return false;
           }
@@ -386,7 +386,7 @@ function taskGroupHtml(t){
 function dayHtml(d){
   const entries=state.expenses.filter(e=>e.dayId===d.id),places=state.places.filter(p=>p.dayId===d.id),summary=totalsText(totals(entries)),dayKey=dayStateKey(d),expanded=isDayExpanded(dayKey);
   const weekday=d.date?new Intl.DateTimeFormat('zh-CN',{weekday:'short',timeZone:'UTC'}).format(new Date(d.date+'T12:00:00Z')):'';
-  return`<article class="day${d.date===today?' today':''}${d.completed?' day-complete':''}" id="day-${esc(d.id)}"><div class="day-top"><div class="day-date"><b>${dateLabel(d.date)}</b><small>${d.date===today?'今天':weekday}</small></div><button class="day-toggle" type="button" data-day-toggle="${esc(dayKey)}" data-date-label="${dateLabel(d.date)}" aria-expanded="${expanded}" aria-controls="day-details-${esc(d.id)}" aria-label="${expanded?'收起':'展开'} ${dateLabel(d.date)} 行程"><span class="day-heading"><strong>${esc(d.route||'路线待填写')}</strong><span class="wx-summary"></span><small>消费 · ${esc(summary)}</small></span><span class="toggle-indicator">${icon('chevron')}</span></button>${dayStatus(d)}</div><div class="day-details" id="day-details-${esc(d.id)}" ${expanded?'':'hidden'}><div class="wx-detail"></div><div class="day-plan-row"><p>${esc(d.plan||'点击编辑填写当天安排')}</p><div class="day-actions">${actionButtons('day',d.id)}</div></div>${d.stay?`<div class="day-stay">${icon('pin')} 住宿：${esc(d.stay)}</div>`:''}<div class="place-block"><div class="place-top"><strong>地点</strong><button class="add-small" data-kind="place" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加地点</button></div>${places.length?`<ol class="place-list">${places.map((p,i)=>`<li class="place-row"><span class="place-name">${esc(p.name)}</span>${placeLink(p)}<div class="place-actions"><button type="button" class="icon-button" data-place-move="up" data-id="${esc(p.id)}" aria-label="上移 ${esc(p.name)}" ${i===0?'disabled':''}>${icon('up')}</button><button type="button" class="icon-button" data-place-move="down" data-id="${esc(p.id)}" aria-label="下移 ${esc(p.name)}" ${i===places.length-1?'disabled':''}>${icon('down')}</button>${actionButtons('place',p.id)}</div></li>`).join('')}</ol>`:''}${places.length>=2?`<div class="drive-box" data-drive-day="${esc(d.id)}" aria-live="polite"></div>`:''}</div>${bookingHtml(d.id)}<div class="expense-block"><div class="expense-top"><strong>消费</strong><span class="expense-total">${esc(summary)}</span><button class="add-small" data-kind="expense" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加消费</button></div>${entries.length?`<div class="expense-head"><span>类别</span><span>消费项目名称</span><span style="text-align:right">金额</span><span></span></div>${entries.map(e=>`<div class="expense-row"><span class="category">${esc(e.category)}</span><span class="name">${esc(e.name)}</span><span class="amount">${money(e.cents,e.currency)}</span><span class="row-actions">${actionButtons('expense',e.id)}</span></div>`).join('')}`:''}</div></div></article>`;
+  return`<article class="day${d.date===today?' today':''}${d.completed?' day-complete':''}" id="day-${esc(d.id)}"><div class="day-top"><div class="day-date"><b>${dateLabel(d.date)}</b><small>${d.date===today?'今天':weekday}</small></div><button class="day-toggle" type="button" data-day-toggle="${esc(dayKey)}" data-date-label="${dateLabel(d.date)}" aria-expanded="${expanded}" aria-controls="day-details-${esc(d.id)}" aria-label="${expanded?'收起':'展开'} ${dateLabel(d.date)} 行程"><span class="day-heading"><strong>${esc(d.route||'路线待填写')}</strong><span class="wx-summary"></span><small>消费 · ${esc(summary)}</small></span><span class="toggle-indicator">${icon('chevron')}</span></button>${dayStatus(d)}</div><div class="day-details" id="day-details-${esc(d.id)}" ${expanded?'':'hidden'}><div class="wx-detail"></div><div class="day-plan-row"><p>${esc(d.plan||'点击编辑填写当天安排')}</p><div class="day-actions">${actionButtons('day',d.id)}</div></div>${d.stay?`<div class="day-stay">${icon('pin')} 住宿：${esc(d.stay)}</div>`:''}<div class="place-block"><div class="place-top"><strong>地点</strong><button class="add-small" data-kind="place" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加地点</button></div>${places.length?`<ol class="place-list">${places.map((p,i)=>`<li class="place-row"><span class="place-name">${esc(p.name)}</span>${placeLink(p)}<div class="place-actions"><button type="button" class="icon-button" data-place-move="up" data-id="${esc(p.id)}" aria-label="上移 ${esc(p.name)}" ${i===0?'disabled':''}>${icon('up')}</button><button type="button" class="icon-button" data-place-move="down" data-id="${esc(p.id)}" aria-label="下移 ${esc(p.name)}" ${i===places.length-1?'disabled':''}>${icon('down')}</button>${actionButtons('place',p.id)}</div></li>`).join('')}</ol>`:''}${places.length>=2?`<div class="drive-box" data-drive-day="${esc(d.id)}" aria-live="polite"></div>`:''}</div>${bookingHtml(d.id)}<div class="expense-block"><div class="expense-top"><strong>消费</strong><span class="expense-total">${esc(summary)}</span><button class="add-small" data-kind="expense" data-action="add" data-day="${esc(d.id)}">${icon('plus')} 添加消费</button></div>${expenseRows(entries)}</div></div></article>`;
 }
 function orderedPlaces(){
   const days=state.days.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
@@ -394,12 +394,62 @@ function orderedPlaces(){
 }
 function fitMapPoints(points){
   mapInstance.invalidateSize();
-  if(!points.length){mapInstance.setView([-44.0,169.5],6);return}
+  if(!points.length)return;
   const coordinates=points.map(({place})=>[Number(place.lat),Number(place.lng)]);
   if(coordinates.length===1)mapInstance.setView(coordinates[0],10);
   else mapInstance.fitBounds(L.latLngBounds(coordinates),{padding:[36,36],maxZoom:10});
 }
+// Only the local map layer holds the device position. A route change cancels late callbacks.
+let locationAttempt=0,mapZooming=false;
+const locateButton=$('#mapLocate');
+function locateEmptyMap(){
+  if(!mapInstance||orderedPlaces().length)return;
+  // Leaflet ignores setView while an animated zoom is in progress.
+  if(mapZooming){
+    locateButton.disabled=true;
+    mapInstance.once('zoomend',locateEmptyMap);
+    return;
+  }
+  const status=$('#mapEmpty'),attempt=++locationAttempt;
+  const center=mapInstance.getCenter(),zoom=mapInstance.getZoom();
+  status.hidden=false;
+  if(!navigator.geolocation){
+    status.textContent='当前浏览器无法定位，可手动拖动地图。';
+    return;
+  }
+  locateButton.disabled=true;
+  status.textContent='正在定位…';
+  function failed(error){
+    if(attempt!==locationAttempt)return;
+    locateButton.disabled=false;
+    status.textContent=error?.code===1?'请在浏览器中允许定位，再点定位按钮。':'暂时无法定位，可点定位按钮重试。';
+  }
+  try{
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(attempt!==locationAttempt)return;
+      const {latitude,longitude}=coords;
+      if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180){
+        failed();return;
+      }
+      locateButton.disabled=false;
+      status.hidden=true;
+      const position=[latitude,longitude];
+      // Leave a view the user has already panned or zoomed alone.
+      if(mapInstance.getZoom()===zoom&&mapInstance.getCenter().equals(center)){
+        mapInstance.setView(position,13,{animate:false});
+      }
+      mapLayer.clearLayers();
+      L.circleMarker(position,{radius:8,color:'#fff',weight:3,fillColor:'#127eab',fillOpacity:1})
+        .addTo(mapLayer).bindTooltip('当前位置');
+    },failed,{enableHighAccuracy:false,timeout:9000,maximumAge:120000});
+  }catch{failed()}
+}
+locateButton.addEventListener('click',locateEmptyMap);
 function renderMap(forceFit=false){
+  if(mapZooming){
+    mapInstance.once('zoomend',()=>renderMap(forceFit));
+    return;
+  }
   const points=orderedPlaces();
   if(mapFocusDayId&&!points.some(({day})=>day.id===mapFocusDayId))mapFocusDayId=null;
   const activePoints=mapFocusDayId?points.filter(({day})=>day.id===mapFocusDayId):points;
@@ -413,7 +463,9 @@ function renderMap(forceFit=false){
   filters.scrollLeft=priorScroll;
   if(!window.L){$('#mapEmpty').textContent='地图未能加载，请检查网络后刷新页面。';$('#mapEmpty').hidden=false;return}
   if(!mapInstance){
-    mapInstance=L.map('mapCanvas',{scrollWheelZoom:true,zoomControl:true,attributionControl:false}).setView([-44.0,169.5],6);
+    mapInstance=L.map('mapCanvas',{scrollWheelZoom:true,zoomControl:true,attributionControl:false});
+    mapInstance.on('zoomstart',()=>{mapZooming=true});
+    mapInstance.on('zoomend',()=>{mapZooming=false});
     mapTileLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(mapInstance);
     mapRouteLayer=L.layerGroup().addTo(mapInstance);
     mapLayer=L.layerGroup().addTo(mapInstance);
@@ -422,10 +474,15 @@ function renderMap(forceFit=false){
   const signature=JSON.stringify([mapFocusDayId,points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng])]);
   if(signature===lastRouteSignature){if(forceFit)fitMapPoints(activePoints);return}
   lastRouteSignature=signature;
+  locationAttempt++;
+  locateButton.hidden=!!points.length||!navigator.geolocation;
   mapLayer.clearLayers();mapRouteLayer.clearLayers();
-  $('#mapEmpty').textContent='在每日行程中添加地点后，这里会显示完整路线。';
-  $('#mapEmpty').hidden=points.length>0;
-  if(!points.length){fitMapPoints([]);return}
+  $('#mapEmpty').hidden=true;
+  if(!points.length){
+    mapInstance.setView([-44,169.5],6,{animate:false});
+    locateEmptyMap();
+    return;
+  }
   const coordinates=points.map(({place})=>[Number(place.lat),Number(place.lng)]);
   if(coordinates.length>1){
     L.polyline(coordinates,{color:mapFocusDayId?'#8ca3a0':'#fffefa',weight:mapFocusDayId?3:8,opacity:mapFocusDayId?0.65:0.95,dashArray:mapFocusDayId?'7 8':null,interactive:false}).addTo(mapRouteLayer);
@@ -453,7 +510,7 @@ function render(){
   $('#totalSummary').textContent=totalsText(totals(state.expenses));
   const flights=cardsByCompletion(state.flights);
   $('#flightList').innerHTML=flights.length?flights.map(flightHtml).join(''):`<div class="empty">暂无出行安排</div>`;
-  $('#dayList').innerHTML=cardsByCompletion(state.days,true).map(dayHtml).join('');
+  renderDayList(cardsByCompletion(state.days,true).map(dayHtml).join(''));
   const roots=state.tasks.filter(t=>!t.parentId||!state.tasks.some(parent=>parent.id===t.parentId));
   $('#taskList').innerHTML=roots.length?roots.map(taskGroupHtml).join(''):`<div class="empty">${editingLocked()?'暂无准备事项':'暂无准备事项，点击“添加事项”。'}</div>`;
   $('#noticeList').innerHTML=state.notices.length?state.notices.map(n=>`<div class="notice-item">${icon('note')}<div class="notice-main"><strong>${esc(n.name)}</strong>${n.note?`<small>${esc(n.note)}</small>`:''}</div><div class="notice-actions">${actionButtons('notice',n.id)}</div></div>`).join(''):`<div class="empty">${editingLocked()?'暂无注意事项':'暂无注意事项，点击“添加提醒”。'}</div>`;
@@ -489,7 +546,8 @@ function collection(kind){return kind==='booking'?state.bookings:kind==='flight'
 function fieldHtml([name,label,type,required],value){
   const req=required?'required':'',full=['title','plan','note','name','url'].includes(name)?' full':'',id=`field-${name}`;
   let control='';
-  if(type==='textarea')control=`<textarea id="${id}" name="${name}" ${req}>${esc(value)}</textarea>`;
+  if(name==='amount')control=amountInput(value,required);
+  else if(type==='textarea')control=`<textarea id="${id}" name="${name}" ${req}>${esc(value)}</textarea>`;
   else if(type==='select')control=`<select id="${id}" name="${name}" ${req}>${categories.map(c=>`<option value="${c}" ${value===c?'selected':''}>${c}</option>`).join('')}<option value="__custom__" ${!categories.includes(value)?'selected':''}>自定义类别…</option></select><input id="field-customCategory" name="customCategory" type="text" maxlength="30" placeholder="输入自定义类别" value="${categories.includes(value)?'':esc(value)}" ${categories.includes(value)?'hidden':''}>`;
   else if(type==='currency')control=`<select id="${id}" name="${name}"><option value="NZD" ${value!=='CNY'?'selected':''}>纽币 NZD</option><option value="CNY" ${value==='CNY'?'selected':''}>人民币 CNY</option></select>`;
   else control=`<input id="${id}" name="${name}" type="${type}" value="${esc(value)}" ${type==='number'?'min="0.01" max="99999999" step="0.01" inputmode="decimal"':''} ${req}>`;
@@ -552,11 +610,46 @@ function finishMapPick(message){
   mapPickActive=false;$('#mapPickBar').hidden=true;
   $('#editor').showModal();$('#placeSearchStatus').textContent=message;
 }
-function remove(kind,id){
-  if(editingLocked())return;
-  const list=collection(kind),item=list.find(x=>x.id===id);if(!item)return;
-  const extra=kind==='booking'&&state.expenses.some(e=>e.id==='booking-'+id)?' 已记账的消费会保留。':kind==='day'?' 这一天的地点、预订和消费记录也会一并删除。':kind==='task'&&!item.parentId&&state.tasks.some(t=>t.parentId===id)?' 其子项也会一并删除。':'';
-  if(!confirm(kind==='expense'?'确定删除这笔消费吗？':'确定删除这条记录吗？'+extra))return;
+function confirmAction({title,subject='',detail='',action='删除',tone='danger',symbol='trash'}){
+  const dialog=$('#confirmDialog');
+  if(dialog.open)return Promise.resolve(false);
+  dialog.returnValue='';
+  dialog.dataset.tone=tone;
+  $('#confirmTitle').textContent=title;
+  $('#confirmSubject').textContent=subject;
+  $('#confirmDetail').textContent=detail;
+  $('#confirmIcon').innerHTML=icon(symbol);
+  $('#confirmAccept').textContent=action;
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='accept'),{once:true});
+    dialog.showModal();
+    $('#confirmSubject').scrollTop=0;
+  });
+}
+function deletionInfo(kind,item){
+  const labels={day:'当天行程',expense:'这笔消费',place:'地点',booking:'预订',flight:'出行信息',task:'准备事项',notice:'注意事项'};
+  let subject=item.name,detail='';
+  if(kind==='day'){
+    subject=[item.date,item.route].filter(Boolean).join(' · ');
+    const related=[['places','个地点'],['bookings','项预订'],['expenses','笔消费']].map(([key,label])=>{
+      const count=state[key].filter(row=>row.dayId===item.id).length;
+      return count?count+' '+label:'';
+    }).filter(Boolean);
+    if(related.length)detail='将同时删除 '+related.join('、')+'。';
+  }else if(kind==='task'){
+    const count=state.tasks.filter(t=>t.parentId===item.id).length;
+    if(count)detail='将同时删除 '+count+' 个子项。';
+    if(item.parentId)labels.task='准备子项';
+  }else if(kind==='flight'){
+    subject=[item.date,item.flightNo,[item.from,item.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
+  }else if(kind==='expense')detail='金额 '+money(item.cents,item.currency);
+  else if(kind==='booking'&&state.expenses.some(e=>e.id==='booking-'+item.id))detail='已记入的消费将保留。';
+  return {title:'删除'+labels[kind]+'？',subject,detail};
+}
+async function remove(kind,id){
+  const list=collection(kind),item=list.find(x=>x.id===id);
+  if(!item||!await confirmAction(deletionInfo(kind,item)))return;
+  if(editingLocked()||list!==collection(kind)||!list.includes(item))return;
   if(kind==='day'){state.bookings=state.bookings.filter(b=>b.dayId!==id);state.expenses=state.expenses.filter(e=>e.dayId!==id);state.places=state.places.filter(p=>p.dayId!==id);delete uiState.dayExpansion[dayStateKey(item)];saveUiState()}
   if(kind==='task'&&!item.parentId){for(let i=list.length-1;i>=0;i--)if(list[i].parentId===id)list.splice(i,1);collapsedTaskIds.delete(id);saveUiState()}
   const index=list.findIndex(x=>x.id===id);list.splice(index,1);save();flash('已删除');
@@ -664,7 +757,7 @@ $('#copyShareLink').addEventListener('click',async()=>{
 });
 $('#mergeMine').onclick=async()=>{
   if(!hasConflict||!remoteDirty||editingLocked())return;
-  if(!confirm('冲突部分采用本机内容，其他修改自动合并。确定继续吗？'))return;
+  if(!await confirmAction({title:'使用本机版本？',detail:'冲突部分采用本机内容，其他修改自动合并。',action:'合并',tone:'neutral',symbol:'refresh'}))return;
   $('#mergeMine').disabled=true;
   try{if(await rebaseTrip(true))await syncRemote()}
   catch(error){shareStatus('合并失败，已保留本机修改。'+error.message)}
@@ -672,7 +765,7 @@ $('#mergeMine').onclick=async()=>{
 };
 $('#retryShareSave').addEventListener('click',()=>syncRemote());
 $('#retryShareLoad').addEventListener('click',loadSharedTrip);
-$('#reloadCloud').addEventListener('click',()=>{if(confirm('加载云端最新版会放弃当前页面尚未同步的修改。确定继续吗？')){clearTimeout(syncTimer);loadSharedTrip(true);$('#shareDialog').close()}});
+$('#reloadCloud').addEventListener('click',async()=>{if(await confirmAction({title:'加载云端最新版？',detail:'将放弃当前页面尚未同步的修改。',action:'加载',symbol:'refresh'})){clearTimeout(syncTimer);loadSharedTrip(true);$('#shareDialog').close()}});
 $('#createCollabCode').addEventListener('click',async()=>{
   if(offlineView||!shareOwner||shareOwner.id!==sharedTripId)return;
   if((remoteDirty||syncPromise)&&!await syncRemote())return;
@@ -697,7 +790,7 @@ $('#joinCollabForm').addEventListener('submit',async event=>{
   }catch(error){shareStatus(`加入失败：${error.message}`)}finally{button.disabled=false}
 });
 async function refreshCloudIfClean(force=false){
-  const busy=()=>remoteDirty||syncPromise||hasConflict||$('#editor').open||sectionOrder.busy();
+  const busy=()=>remoteDirty||syncPromise||hasConflict||$('#editor').open||$('#confirmDialog').open||sectionOrder.busy();
   if(!sharedTripId||!navigator.onLine||$('main').hidden||busy()||(!force&&document.hidden))return;
   const revision=remoteRevision;
   try{
@@ -718,7 +811,7 @@ async function refreshCloudIfClean(force=false){
   }
 }
 async function reconnectCloud(){
-  if(!sharedTripId||!navigator.onLine||$('main').hidden||syncPromise||sectionOrder.busy()||$('#editor').open)return;
+  if(!sharedTripId||!navigator.onLine||$('main').hidden||syncPromise||sectionOrder.busy()||$('#editor').open||$('#confirmDialog').open)return;
   if(offlineView&&!remoteDirty&&!hasConflict&&!readonlyMode&&collaborator?.id===sharedTripId&&shareOwner?.id!==sharedTripId){
     try{await shareRequest('PATCH',{action:'join',id:sharedTripId,code:collaborator.code})}
     catch(error){

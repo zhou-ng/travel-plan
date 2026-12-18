@@ -202,7 +202,11 @@ main.wrap{padding-bottom:42px}
 .map-credit{margin:7px 2px 0;color:var(--muted);font-size:11px;line-height:1.4;text-align:right}
 .map-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 #mapCanvas{height:100%;width:100%;z-index:0}
-.map-empty{position:absolute;z-index:500;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,calc(100% - 36px));padding:14px 18px;border:1px solid var(--line);border-radius:11px;background:#fffefaed;color:var(--muted);text-align:center;font-size:12px;box-shadow:0 6px 25px #20343a16;pointer-events:none}
+#mapLocate:not([hidden]){position:absolute;right:12px;top:12px;display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);border-radius:10px;color:var(--lake);background:var(--paper);box-shadow:0 2px 8px #20343a26}
+#mapLocate svg{width:21px;height:21px}
+#mapLocate:enabled:hover{background:var(--pale)}
+#mapLocate:disabled{color:var(--muted);cursor:wait}
+.map-empty{position:absolute;z-index:500;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fffefaef;color:var(--deep);text-align:center;font-size:12px;box-shadow:0 3px 14px #20343a16;pointer-events:none}
 .map-empty[hidden]{display:none}
 .map-pick-bar{position:absolute;z-index:700;top:12px;right:12px;display:flex;align-items:center;gap:9px;max-width:calc(100% - 76px);padding:7px 8px 7px 11px;border-radius:9px;background:var(--deep);color:white;box-shadow:0 3px 14px #20343a55;font-size:11px;font-weight:700}
 .map-pick-bar[hidden]{display:none}
@@ -428,8 +432,7 @@ main.wrap{padding-bottom:42px}
   .day-status{margin-left:6px}
 }
 
-.road-link{white-space:nowrap;text-decoration:none;min-height:36px}
-.road-link:hover,.drive-start button:hover{background:#d9ece4}
+.drive-start button:hover{background:#d9ece4}
 .wx-card{position:relative;text-align:left;font:inherit;line-height:1.5}
 button.wx-card{padding-bottom:33px}
 .wx-card[aria-expanded=true]{border-color:#73aba9;background:#e5f3f0}
@@ -460,14 +463,9 @@ button.wx-card{padding-bottom:33px}
 .drive-foot{padding:4px 0 0;line-height:1.4;text-align:right}
 .drive-source,.drive-source a{font-size:10px;color:#526e6b}
 @media(max-width:580px){
-  #map .section-head{gap:7px}
-  #map .map-count{font-size:11px}
-  .road-link{padding-inline:8px}
   .wx-sun{gap:4px 6px}
 }
 @media(max-width:350px){
-  #map .section-head{gap:5px}
-  .road-link{padding-inline:6px}
   .wx-sun{font-size:10px}
   .wx-hour{flex-basis:54px}
 }
@@ -483,3 +481,27 @@ button.wx-card{padding-bottom:33px}
 .wx-members button{max-width:100%;overflow-wrap:anywhere;border-radius:9px;border:1px solid #cdded9;background:white;padding:6px 10px;min-height:34px;font-size:12px;color:var(--deep);font-weight:650}
 .wx-members button[aria-pressed=true]{background:var(--lake);border-color:var(--lake);color:white}
 .drive-box:empty{display:none}
+
+#confirmDialog{width:min(380px,calc(100vw - 32px));color:var(--ink);background:var(--paper)}
+#confirmDialog form{padding:22px;display:flex;flex-direction:column;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px)}
+.confirm-content{overflow-y:auto;overscroll-behavior:contain}
+.confirm-heading{display:flex;align-items:center;gap:12px}
+.confirm-heading h3{font-size:18px;margin:0}
+#confirmIcon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#faebe7;color:var(--danger)}
+#confirmIcon svg{width:20px;height:20px}
+#confirmSubject,#confirmDetail{line-height:1.6;overflow-wrap:anywhere}
+#confirmSubject{font-size:14px;margin:16px 0 0;max-height:12.8em;overflow-y:auto;overscroll-behavior:contain}
+#confirmDetail{font-size:13px;margin:8px 0 0;color:#586c6a}
+#confirmSubject:empty,#confirmDetail:empty{display:none}
+#confirmDialog .editor-actions{margin-top:21px;gap:10px;flex-shrink:0}
+#confirmDialog button{min-width:80px;min-height:44px;font-size:14px}
+#confirmDialog button:focus-visible{outline:3px solid var(--lake);outline-offset:2px}
+#confirmDialog .button.subtle:hover{background:#d9ece4}
+#confirmAccept{color:white;background:#a34238}
+#confirmDialog[data-tone="danger"] #confirmAccept:hover{background:#8a372f}
+@media(max-width:420px){
+  #confirmDialog form{padding:18px}
+  #confirmDialog button{flex:1}
+}
+#confirmDialog[data-tone="neutral"] #confirmIcon{background:var(--pale);color:var(--lake)}
+#confirmDialog[data-tone="neutral"] #confirmAccept{background:var(--lake)}

@@ -13,10 +13,12 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="refinements.css">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="expenses.css">
   <script src="vendor/leaflet/leaflet.js" defer></script>
   <script src="driving.js" defer></script>
   <script src="place-directory.js" defer></script>
   <script src="cities.js" defer></script>
+  <script src="expenses.js" defer></script>
   <script src="weather.js" defer></script>
   <script src="section-order.js" defer></script>
   <script src="merge.js" defer></script>
@@ -27,7 +29,6 @@
 <body>
 <svg class="sprite" aria-hidden="true">
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></symbol>
-  <symbol id="i-road" viewBox="0 0 24 24"><path d="M7 3 3 21M17 3l4 18M12 3v3m0 4v4m0 4v3"/></symbol>
   <symbol id="i-navigate" viewBox="0 0 24 24"><path d="M21 3 3 11l8 2 2 8Z"/></symbol>
   <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="i-grip" viewBox="0 0 20 24"><g fill="currentColor" stroke="none"><circle cx="6" cy="5" r="1.9"/><circle cx="14" cy="5" r="1.9"/><circle cx="6" cy="12" r="1.9"/><circle cx="14" cy="12" r="1.9"/><circle cx="6" cy="19" r="1.9"/><circle cx="14" cy="19" r="1.9"/></g></symbol>
@@ -72,7 +73,22 @@
 
   <section class="section" id="notices" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="notices" aria-expanded="false" aria-controls="noticePanel"><span>注意事项</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="notice" data-action="add"><svg><use href="#i-plus"/></svg>添加提醒</button></div><div hidden id="noticePanel"><div id="noticeList" class="notice-list"></div></div></section>
 
-  <section class="section" id="map"><div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span><a class="add-small road-link" href="https://www.journeys.nzta.govt.nz/highway-conditions" target="_blank" rel="noopener noreferrer" aria-label="新西兰实时路况（NZTA）"><svg><use href="#i-road"/></svg>实时路况</a></div><div class="map-toolbar" id="mapToolbar" hidden><button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button><div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div></div><div class="map-shell"><div id="mapCanvas" role="region" aria-label="南岛行程地点地图"></div><div class="map-empty" id="mapEmpty">在每日行程中添加地点后，这里会显示完整路线。</div><div class="map-pick-bar" id="mapPickBar" hidden><span>点击地图选择地点位置</span><button type="button" id="cancelMapPick">取消</button></div></div><p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></section>
+  <section class="section" id="map">
+    <div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span></div>
+    <div class="map-toolbar" id="mapToolbar" hidden>
+      <button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button>
+      <div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div>
+    </div>
+    <div class="map-shell">
+      <div id="mapCanvas" role="region" aria-label="行程地点地图"></div>
+      <button type="button" id="mapLocate" aria-label="定位到当前位置" title="定位到当前位置" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg>
+      </button>
+      <div class="map-empty" id="mapEmpty" role="status" hidden></div>
+      <div class="map-pick-bar" id="mapPickBar" hidden><span>点击地图选择地点位置</span><button type="button" id="cancelMapPick">取消</button></div>
+    </div>
+    <p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
+  </section>
 
   <section class="section" id="days"><div class="section-head"><h2>每日行程与消费</h2><button class="add-small" type="button" id="jumpToday" hidden>今天</button><button class="button primary" data-kind="day" data-action="add"><svg><use href="#i-plus"/></svg>添加日期</button></div><div id="dayList" class="day-list"></div><p class="map-credit" id="weatherCredit" hidden>天气数据 © <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p></section>
 
@@ -87,6 +103,19 @@
 </dialog>
 <dialog id="installHelp" aria-labelledby="installTitle"><form method="dialog" class="editor"><h3 id="installTitle">添加到桌面</h3><p id="installSteps"></p><div class="editor-actions"><button class="button primary">知道了</button></div></form></dialog>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="editorForm" class="editor"><div class="editor-head"><div><span class="section-num" id="editorOverline"></span><h3 id="editorTitle"></h3></div><button type="button" class="editor-close" id="closeEditor" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div id="editorFields" class="fields"></div><div class="editor-actions"><button type="button" class="button subtle" id="cancelEditor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmSubject confirmDetail">
+  <form method="dialog">
+    <div class="confirm-heading"><span id="confirmIcon"></span><h3 id="confirmTitle"></h3></div>
+    <div class="confirm-content">
+      <p id="confirmSubject"></p>
+      <p id="confirmDetail"></p>
+    </div>
+    <div class="editor-actions">
+      <button class="button subtle" value="cancel" autofocus>取消</button>
+      <button class="button" value="accept" id="confirmAccept">删除</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
   <div class="share-dialog">
     <div class="editor-head">

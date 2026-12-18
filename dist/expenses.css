@@ -1,0 +1,32 @@
+.expense-head .amount{text-align:right}
+.expense-row .name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.expense-row .category,.expense-row .amount{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.expense-scroll{
+  --row:51px;
+  --head:32px;
+  max-height:calc(var(--head) + 9 * var(--row));
+  max-height:min(65dvh,calc(var(--head) + 9 * var(--row)));
+  overflow-y:auto;
+  scroll-padding-top:var(--head);
+  scrollbar-width:thin;
+  scrollbar-color:#a6c7bf transparent;
+}
+.expense-scroll:focus-visible{outline:2px solid var(--lake);outline-offset:2px;border-radius:6px}
+.expense-scroll .expense-row{min-height:var(--row)}
+.expense-scroll .expense-head{
+  min-height:var(--head);
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--paper);
+}
+.day-complete .expense-scroll .expense-head{background:#f1f8f1}
+.is-readonly .expense-list{--row:39px}
+.is-readonly .expense-row,.is-readonly .expense-head{grid-template-columns:120px minmax(0,1fr) 120px}
+.is-readonly .expense-head span:last-child{display:none}
+@media(max-width:580px){
+  .is-readonly .expense-row,.is-readonly .expense-head{grid-template-columns:52px minmax(0,1fr) 91px}
+}
+@media(max-width:390px){
+  .expense-scroll{--row:71px;--head:0px}
+}
