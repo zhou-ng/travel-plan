@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="expenses.css">
   <link rel="stylesheet" href="place-editor.css">
+  <link rel="stylesheet" href="controls.css">
   <script src="vendor/leaflet/leaflet.js" defer></script>
   <script src="driving.js" defer></script>
   <script src="place-directory.js" defer></script>
@@ -30,6 +31,7 @@
   <script src="itinerary.js" defer></script>
   <script src="install.js" defer></script>
   <script src="collaboration.js" defer></script>
+  <script src="controls.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -72,6 +74,7 @@
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="19" r="2"/><path d="m8 11 8-5M8 13l8 5"/></symbol>
 </svg>
 <header class="topbar"><div class="wrap topbar-inner"><a href="#top" class="brand">travel plan</a><nav><a href="#flights">出行方式</a><a href="#tasks">出发准备</a><a href="#notices">注意事项</a><a href="#map">行程地图</a><a href="#days">每日行程</a></nav><button id="install" type="button" aria-label="添加到桌面" title="添加到桌面"><svg><use href="#i-install"/></svg></button></div></header>
+<div id="storageWarning" role="alert" hidden></div>
 <main class="wrap" id="top">
   <div class="offline-notice" id="offlineNotice" role="status" aria-live="polite" hidden><div><strong id="offlineTitle">离线查看</strong><span id="offlineNoticeText"></span></div><button type="button" id="retryOffline">重试连接</button></div>
   <section class="hero">
@@ -112,7 +115,14 @@
   </form>
 </dialog>
 <dialog id="installHelp" aria-labelledby="installTitle"><form method="dialog" class="editor"><h3 id="installTitle">添加到桌面</h3><p id="installSteps"></p><div class="editor-actions"><button class="button primary">知道了</button></div></form></dialog>
-<dialog id="editor" aria-labelledby="editorTitle"><form id="editorForm" class="editor"><div class="editor-head"><div><span class="section-num" id="editorOverline"></span><h3 id="editorTitle"></h3></div><button type="button" class="editor-close" id="closeEditor" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div id="editorFields" class="fields"></div><div class="editor-actions"><button type="button" class="button subtle" id="cancelEditor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
+<dialog id="editor" aria-labelledby="editorTitle"><form id="editorForm" class="editor"><div class="editor-head"><h3 id="editorTitle"></h3><button type="button" class="editor-close" id="closeEditor" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div id="editorFields" class="fields"></div><div class="editor-actions"><button type="button" class="button subtle" id="cancelEditor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
+<dialog id="placeMenu" aria-labelledby="placeMenuTitle">
+  <div class="editor-head"><h3 id="placeMenuTitle"></h3><button type="button" class="editor-close" aria-label="关闭地点操作"><svg><use href="#i-close"/></svg></button></div>
+  <button data-choice="edit"><svg><use href="#i-edit"/></svg>编辑地点</button>
+  <button data-choice="up"><svg><use href="#i-up"/></svg>上移</button>
+  <button data-choice="down"><svg><use href="#i-down"/></svg>下移</button>
+  <button data-choice="delete"><svg><use href="#i-trash"/></svg>删除地点</button>
+</dialog>
 <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmSubject confirmDetail">
   <form method="dialog">
     <div class="confirm-heading"><span id="confirmIcon"></span><h3 id="confirmTitle"></h3></div>

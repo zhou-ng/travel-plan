@@ -56,7 +56,7 @@ main.wrap{padding-bottom:42px}
 #joinCollabForm .button,#copyFallback{margin-top:16px;width:100%;min-height:44px}
 .share-dialog.invited .member-panel{margin:0;border:0;padding-top:0}
 .share-dialog.invited #joinHeading{font-size:15px;color:var(--lake)}
-.is-readonly [data-kind][data-action],.is-readonly [data-place-move],.is-readonly [data-task],.is-readonly .task-actions,.is-readonly .notice-actions,.is-readonly .place-actions,.is-readonly .row-actions{display:none!important}
+.is-readonly [data-kind][data-action],.is-readonly [data-task],.is-readonly .task-actions,.is-readonly .notice-actions,.is-readonly .row-actions{display:none!important}
 .is-readonly .task-parent,.is-readonly .task-child{grid-template-columns:minmax(0,1fr)}
 .is-readonly .task-children{padding-left:16px}
 .is-readonly .section-head{align-items:center}
@@ -125,7 +125,6 @@ main.wrap{padding-bottom:42px}
 .task-list,.notice-list{display:grid;grid-template-columns:1fr;gap:10px}
 .task-group,.notice-item{background:var(--paper);border:1px solid var(--line);border-radius:13px;overflow:hidden}
 .task-parent{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:10px;padding:13px 16px}
-.task-parent>input,.task-child>input{width:18px;height:18px;margin:0;accent-color:var(--fern)}
 .task-disclosure{min-width:0;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--ink);text-align:left;padding:0;cursor:pointer}
 .task-disclosure>svg{width:25px;height:25px;padding:5px;border-radius:7px;background:var(--pale);color:var(--lake);transition:transform .18s ease}
 .task-disclosure[aria-expanded="false"]>svg{transform:rotate(-90deg)}
@@ -242,10 +241,6 @@ main.wrap{padding-bottom:42px}
 .place-row{counter-increment:place;display:flex;align-items:center;gap:9px;min-height:43px;border-top:1px dashed var(--line);padding:5px 0}
 .place-row::before{content:counter(place);display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;background:var(--pale);color:var(--lake);font-size:11px;font-weight:800}
 .place-name{min-width:0;flex:1;font-size:12px;font-weight:700;overflow-wrap:anywhere}
-.place-actions{display:flex;gap:1px;flex:none}
-.place-actions .icon-button{width:29px;height:29px;padding:5px}
-.place-actions .icon-button svg{width:16px;height:16px}
-.place-actions .icon-button:disabled{opacity:.3;cursor:default}
 .editor-close{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#f2f6f1;color:var(--deep)}
 .editor-close svg{width:21px;height:21px;stroke-width:2.2}
 .editor-close:hover{background:var(--pale);border-color:#b9d2c5}
@@ -276,10 +271,6 @@ main.wrap{padding-bottom:42px}
 }
 .field .native-picker:focus-within{border-color:var(--lake);box-shadow:0 0 0 3px #176b7820}
 .field .native-picker input:focus{box-shadow:none}
-.flight-editor-dialog{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:hidden}
-.flight-editor-dialog .editor{display:flex;flex-direction:column;max-height:calc(100dvh - 20px);padding:0}
-.flight-editor-dialog .editor-head{flex:none;align-items:flex-start;gap:16px;padding:20px 22px 14px;border-bottom:1px solid var(--line)}
-.flight-editor-dialog .editor-head h3{margin:3px 0 0}
 .flight-editor-fields{display:block;min-height:0;overflow-y:auto;padding:18px 22px 22px}
 .flight-editor-route{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .flight-editor-route>.field:first-child{grid-column:1/-1}
@@ -297,8 +288,6 @@ main.wrap{padding-bottom:42px}
 .flight-editor-leg{min-width:0;margin:0;padding:10px 13px 14px;border:1px solid var(--line);border-radius:12px;background:#f8faf7}
 .flight-editor-leg legend{padding:0 6px;color:var(--deep);font-size:13px;font-weight:800}
 .flight-editor-date-time{display:grid;gap:11px}
-.flight-editor-dialog .field label{color:var(--muted)}
-.flight-editor-dialog .editor-actions{flex:none;margin:0;padding:14px 22px;border-top:1px solid var(--line);background:var(--paper)}
 
 @media(max-width:800px){
   .hero{display:block}
@@ -314,11 +303,9 @@ main.wrap{padding-bottom:42px}
   .access-row{gap:7px;font-size:13px}
   .access-row .button{padding:8px 11px}
   .invite-options{padding:0 9px}
-  .flight-editor-dialog .editor-head{padding:17px 17px 12px}
   .flight-editor-fields{padding:16px 17px 18px}
   .flight-editor-times{grid-template-columns:1fr;gap:14px;margin:18px 0}
   .flight-editor-date-time{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .flight-editor-dialog .editor-actions{padding:12px 17px}
   .wrap{padding-inline:16px}
   main.wrap{padding-bottom:32px}
   .hero{margin-top:14px}
@@ -369,7 +356,6 @@ main.wrap{padding-bottom:42px}
   .map-toolbar{gap:7px}
   .map-filter{min-height:38px;padding:8px 10px}
   .place-row{flex-wrap:wrap;gap:7px}
-  .place-actions{margin-left:auto}
 }
 @media(max-width:390px){
   .flight-editor-date-time{grid-template-columns:1fr}
@@ -414,7 +400,6 @@ main.wrap{padding-bottom:42px}
 @media(max-width:580px){
   .booking-dialog #editorFields{gap:10px;padding:14px 16px}
   .place-row{flex-wrap:nowrap;gap:5px}
-  .place-actions .icon-button{width:27px;padding:4px}
   .place-row:before{width:19px;height:19px}
   .booking{padding:8px 9px}
   .day-heading .wx-summary{white-space:normal}
@@ -427,7 +412,6 @@ main.wrap{padding-bottom:42px}
   #days .section-head{gap:5px}
   #days .section-head h2{font-size:16px!important}
   #days .section-head .button{padding-inline:6px}
-  .place-actions .icon-button{width:24px}
   .day-top{gap:8px}
   .day-date{width:49px}
   .day-status{margin-left:6px}

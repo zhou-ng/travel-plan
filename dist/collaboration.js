@@ -32,7 +32,7 @@ function setupSharing(){
     $('#memberCount').textContent=`${members.length+1} 人`;
     const row=(name,detail,action)=>`<div class="access-row">
       <span class="member-avatar" aria-hidden="true">${detail?esc([...name][0]):icon('person')}</span>
-      <span class="member-info">${esc(name)}${detail?`<small>${esc(detail)}</small>`:''}</span>${action}</div>`;
+      <span class="member-info"><span title="${esc(name)}">${esc(name)}</span>${detail?`<small>${esc(detail)}</small>`:''}</span>${action}</div>`;
     $('#memberList').innerHTML=row('当前设备','','<span class="member-role">创建者</span>')+
       members.map(m=>row(m.name,'可编辑 · '+new Date(m.joinedAt).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' 加入',
         `<button class="access-action member-remove" type="button" data-remove-member="${esc(m.id)}" aria-label="移除 ${esc(m.name)}">移除</button>`)).join('');
@@ -108,7 +108,7 @@ function setupSharing(){
     if(!text)return;
     const fallback=$('#copyFallback');
     fallback.hidden=true;
-    try{await navigator.clipboard.writeText(text);note(message)}
+    try{await navigator.clipboard.writeText(text);note('');flash(message)}
     catch{
       fallback.hidden=false;fallback.value=text;fallback.focus();fallback.select();
       note('请手动复制已选中的内容。');

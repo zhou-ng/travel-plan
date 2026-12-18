@@ -151,17 +151,17 @@ test('booking lists scroll from four per day and allow local folding in read-onl
   assert.match(context.bookingHtml('other'),/aria-expanded="false"/);
 });
 
-test('expense names fit the column, reserve four dots and keep graphemes intact',()=>{
+test('expense names fit the column, reserve three dots and keep graphemes intact',()=>{
   const {fitExpenseName}=expenses();
   const measure=s=>Array.from(s).reduce((n,c)=>n+(c==='.'?1:2),0);
   assert.equal(fitExpenseName('咖啡',4,measure),'咖啡');
-  assert.equal(fitExpenseName('皇后镇湖边餐厅',10,measure),'皇后镇....');
-  assert.equal(fitExpenseName('A👩‍👧家庭票',10,measure),'A....');
+  assert.equal(fitExpenseName('皇后镇湖边餐厅',10,measure),'皇后镇...');
+  assert.equal(fitExpenseName('A👩‍👧家庭票',10,measure),'A...');
   assert.equal(fitExpenseName('皇后镇湖边餐厅',14,measure),'皇后镇湖边餐厅');
 });
 
 test('day reordering and edits preserve inner scroll, appending at the end keeps the latest entry visible',()=>{
-  const rows=(day,top,n)=>({classList:{contains:()=>false},dataset:{expenseDay:day},scrollTop:top,childElementCount:n+1,clientHeight:400,scrollHeight:n*50});
+  const rows=(day,top,n)=>({classList:{contains:()=>false,toggle(){}},addEventListener(){},dataset:{expenseDay:day},scrollTop:top,childElementCount:n+1,clientHeight:400,scrollHeight:n*50});
   const before=[rows('A',38,12),rows('B',100,10)];
   const after=[rows('B',0,11),rows('A',0,12)];
   const dayList={querySelectorAll:()=>dayList.innerHTML?after:before};

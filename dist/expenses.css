@@ -41,3 +41,20 @@
 @media(max-width:390px){
   .expense-scroll{--row:71px;--head:0px}
 }
+
+/* Mask the last few pixels only while more rows can be scrolled into view. */
+.more-below{
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 30px),#0003);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 30px),#0003);
+}
+body:not(.is-readonly) :is(.expense-head,.expense-row){
+  grid-template-columns:clamp(44px,12vw,120px) minmax(0,1fr) clamp(82px,18vw,120px) 80px;
+  padding-inline:2px;
+}
+.expense-row{padding-block:5px}
+@media(max-width:800px){
+  body:not(.is-readonly) :is(.expense-head,.expense-row){grid-template-columns:48px minmax(0,1fr) 86px 80px;gap:4px}
+}
+@media(max-width:390px){
+  body:not(.is-readonly) .expense-row{grid-template-columns:48px minmax(0,1fr) 90px;row-gap:2px}
+}

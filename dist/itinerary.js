@@ -96,9 +96,9 @@ function bookingHtml(dayId){
       const url=safeBookingLink(b.url);
       const meta=[b.time,b.people?b.people+' 人':'',b.cents?money(b.cents,b.currency):''].filter(Boolean).map(esc).join(' · ');
       return `<div class="booking" data-booking-id="${esc(b.id)}">
-        <div class="booking-head"><strong>${esc(b.name)}</strong><span class="paid ${b.paid?'yes':''}">${b.paid?'已付款':'待付款'}</span><div class="booking-actions">${actionButtons('booking',b.id)}</div></div>
+        <div class="booking-head"><strong title="${esc(b.name)}">${esc(b.name)}</strong><span class="paid ${b.paid?'yes':''}">${b.paid?'已付款':'待付款'}</span><div class="booking-actions">${actionButtons('booking',b.id)}</div></div>
         ${meta?'<div>'+meta+'</div>':''}
-        ${b.meeting?`<a href="${esc(navigationUrl(b.meeting))}" target="_blank" rel="noopener noreferrer">${icon('pin')} ${esc(b.meeting)}</a>`:''}
+        ${b.meeting?`<a title="${esc(b.meeting)}" href="${esc(navigationUrl(b.meeting))}" target="_blank" rel="noopener noreferrer">${icon('pin')} ${esc(b.meeting)}</a>`:''}
         <div class="booking-foot">
           ${b.reference?`<span>订单号 ${esc(b.reference)}</span>`:''}
           ${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">预订详情 ↗</a>`:''}
@@ -110,9 +110,10 @@ function submitBooking(values,{id,dayId}){
   const prior=state.bookings.find(b=>b.id===id);
   const cents=Math.round(Number(values.amount)*100);
   const category=values.category==='__custom__'?values.customCategory:values.category;
-  if(!values.name||!category||!Number.isSafeInteger(cents)||cents<0||(values.url&&!safeBookingLink(values.url))){
-    alert('请检查预订项目、消费类别、金额及链接。链接需以 https:// 或 http:// 开头。');return false;
-  }
+  if(!values.name)return fieldError('name','请填写预订项目。');
+  if(!category)return fieldError('customCategory','请输入消费类别。');
+  if(!Number.isSafeInteger(cents)||cents<0)return fieldError('amount','请检查预订金额。');
+  if(values.url&&!safeBookingLink(values.url))return fieldError('url','请填写以 https:// 或 http:// 开头的链接。');
   const {name,time,people,meeting,reference,currency,url}=values;
   const record={id:id||uid(),dayId:prior?.dayId||dayId,name,time,people,meeting,reference,currency,url,cents,category,paid:values.paid==='yes'};
   if(!state.days.some(d=>d.id===record.dayId))return false;
@@ -147,9 +148,7 @@ document.addEventListener('click',event=>{
   if(button.hasAttribute('data-day-complete')){
     const day=state.days.find(d=>d.id===button.dataset.dayComplete);
     if(!day)return;
-    toggleCompletion(state.days,day);
-    save();
-    if(!event.detail)document.getElementById('day-'+day.id)?.querySelector('.day-status')?.focus();
+    completeCard(button,day,state.days,true,event.detail===0);
   }else{
     const b=state.bookings.find(b=>b.id===button.dataset.logBooking);
     if(!b?.cents||state.expenses.some(e=>e.id==='booking-'+b.id))return;

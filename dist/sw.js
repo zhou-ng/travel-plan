@@ -1,9 +1,11 @@
-const CACHE_NAME = 'travel-plan-shell-v31-local-weather';
+const CACHE_NAME = 'travel-plan-shell-v33-controls';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './refinements.css',
+  './controls.css',
+  './controls.js',
   './app.js',
   './expenses.css',
   './expenses.js',

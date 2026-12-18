@@ -50,7 +50,7 @@ function expenseRows(entries){
   return `<div class="expense-list${scroll?' expense-scroll':''}" data-expense-day="${esc(entries[0].dayId)}" ${region}>
     <div class="expense-head"><span>类别</span><span>消费项目名称</span><span class="amount">金额</span><span></span></div>
     ${entries.map(e=>`<div class="expense-row">
-      <span class="category">${esc(e.category)}</span>
+      <span class="category" title="${esc(e.category)}">${esc(e.category)}</span>
       <span class="name" title="${esc(e.name)}">${esc(e.name)}</span>
       <span class="amount">${money(e.cents,e.currency)}</span>
       <span class="row-actions">${actionButtons('expense',e.id)}</span>
@@ -58,12 +58,12 @@ function expenseRows(entries){
   </div>`;
 }
 
-// Reserve four literal dots only when the full name won't fit.
+// Reserve three literal dots only when the full name won't fit.
 const expenseGraphemes=typeof Intl.Segmenter==='function'
   ?new Intl.Segmenter('zh-CN',{granularity:'grapheme'}):null;
 function fitExpenseName(name,width,measure){
   if(measure(name)<=width)return name;
-  const suffix='....';
+  const suffix='...';
   let prefix='';
   for(const part of expenseGraphemes?.segment(name)??name){
     const next=prefix+(part.segment??part);
@@ -99,6 +99,12 @@ const bookingObserver=typeof ResizeObserver==='function'?new ResizeObserver(entr
 }):null;
 
 // Rendering replaces every day. Keep each list's position by day, even after reordering.
+function updateListFade(rows){
+  rows.classList.toggle('more-below',rows.clientHeight>0&&rows.scrollTop+rows.clientHeight<rows.scrollHeight-1);
+}
+const listObserver=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+  for(const entry of entries)updateListFade(entry.target);
+}):null;
 function renderDayList(html){
   const list=document.getElementById('dayList');
   const positions=new Map();
@@ -109,6 +115,7 @@ function renderDayList(html){
       atEnd:rows.scrollTop+rows.clientHeight>=rows.scrollHeight-1
     });
   }
+  listObserver?.disconnect();
   bookingObserver?.disconnect();
   expenseNameObserver?.disconnect();
   list.innerHTML=html;
@@ -120,6 +127,9 @@ function renderDayList(html){
       fitBookingList(rows);
       for(let i=0;i<3;i++)bookingObserver?.observe(rows.children[i]);
     }
+    if(listObserver)listObserver.observe(rows);
+    rows.addEventListener('scroll',()=>updateListFade(rows),{passive:true});
+    updateListFade(rows);
     const prior=positions.get(listKey(rows));
     if(prior)rows.scrollTop=prior.atEnd&&prior.count<rows.childElementCount?rows.scrollHeight:prior.top;
   }
