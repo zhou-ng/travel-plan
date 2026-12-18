@@ -18,8 +18,6 @@
 .map-popup strong{max-width:min(248px,65vw)}
 .member-info{grid-template-columns:minmax(0,1fr)}
 #currentMember{max-width:100%}
-main .section[data-collapsed=true]{margin-block:28px}
-.section[data-collapsed=true]+.section{margin-top:28px}
 .section-grip{width:var(--tap);margin-left:-11px}
 .section-toggle,.task-disclosure,.booking-toggle.section-toggle,.add-small,.section-head .button,.map-filter{min-height:var(--tap)}
 #install,.place-go{height:var(--tap);width:var(--tap)}
@@ -119,8 +117,6 @@ dialog [aria-invalid=true]:not([type=date],[type=time]),.native-picker:has([aria
 @media(max-width:580px){
   #editor{--gutter:16px}
   #editorForm .editor-head{padding-block:12px}
-  main .section[data-collapsed=true]{margin-block:22px}
-  .section[data-collapsed=true]+.section{margin-top:22px}
   #days .section-head{gap:6px}
   .section-grip{margin-right:-9px}
   .flight-top{gap:7px}

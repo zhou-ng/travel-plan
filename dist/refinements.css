@@ -97,7 +97,9 @@ main.wrap{padding-bottom:42px}
   .section-head h2{white-space:nowrap}
 }
 @media(max-width:350px){.section-head h2{font-size:18px!important}}
-.section[data-collapsed="true"] .section-head{margin-bottom:0}
+/* Only populated days need a gap between the heading and the first card. */
+.section[data-collapsed="true"] .section-head,#days .section-head{margin-bottom:0}
+#dayList:not(:empty){margin-top:20px}
 .flight-top{align-items:flex-start}
 .flight-icon{flex:none}
 .flight-main{min-width:0;overflow-wrap:anywhere}
@@ -334,7 +336,6 @@ main.wrap{padding-bottom:42px}
   .hero-facts span{display:block;font-size:10px;line-height:1.3}
   .hero-facts strong{display:block;margin-top:3px;font-size:12px;line-height:1.35}
   .hero-facts>div:last-child{grid-column:auto;padding-top:0;border-top:0}
-  .section{margin:42px 0}
   .section-head{align-items:center;gap:10px}
   .section-head h2{font-size:21px}
   .section-head .button{padding:9px 10px;font-size:11px}

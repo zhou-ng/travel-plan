@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v34-day-press';
+const CACHE_NAME = 'travel-plan-shell-v35-section-spacing';
 const SHELL = [
   './',
   './index.html',
