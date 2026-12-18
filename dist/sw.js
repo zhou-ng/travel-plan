@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v26-amount';
+const CACHE_NAME = 'travel-plan-shell-v31-local-weather';
 const SHELL = [
   './',
   './index.html',

@@ -45,7 +45,7 @@ function amountInput(value,required){
 
 function expenseRows(entries){
   if(!entries.length)return '';
-  const scroll=entries.length>9;
+  const scroll=entries.length>=9;
   const region=scroll?`role="region" aria-label="消费明细，共 ${entries.length} 条" tabindex="0"`:'';
   return `<div class="expense-list${scroll?' expense-scroll':''}" data-expense-day="${esc(entries[0].dayId)}" ${region}>
     <div class="expense-head"><span>类别</span><span>消费项目名称</span><span class="amount">金额</span><span></span></div>
@@ -86,23 +86,41 @@ const expenseNameObserver=typeof ResizeObserver==='function'?new ResizeObserver(
   }
 }):null;
 
+// Booking cards vary with their details, font size and available width.
+function fitBookingList(rows){
+  const first=rows.firstElementChild.getBoundingClientRect();
+  const third=rows.children[2].getBoundingClientRect();
+  if(third.height)rows.style.setProperty('--booking-height',Math.ceil(third.bottom-first.top)+'px');
+}
+const bookingObserver=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+  for(const rows of new Set(entries.map(e=>e.target.parentElement))){
+    if(rows?.isConnected)fitBookingList(rows);
+  }
+}):null;
+
 // Rendering replaces every day. Keep each list's position by day, even after reordering.
 function renderDayList(html){
   const list=document.getElementById('dayList');
   const positions=new Map();
-  for(const rows of list.querySelectorAll('.expense-list')){
-    if(rows.clientHeight)positions.set(rows.dataset.expenseDay,{
+  const listKey=rows=>rows.id||'expenses-'+rows.dataset.expenseDay;
+  for(const rows of list.querySelectorAll('.expense-list,.booking-list')){
+    if(rows.clientHeight)positions.set(listKey(rows),{
       top:rows.scrollTop,count:rows.childElementCount,
       atEnd:rows.scrollTop+rows.clientHeight>=rows.scrollHeight-1
     });
   }
+  bookingObserver?.disconnect();
   expenseNameObserver?.disconnect();
   list.innerHTML=html;
   if(expenseNameObserver){
     for(const name of list.querySelectorAll('.expense-row .name'))expenseNameObserver.observe(name);
   }
-  for(const rows of list.querySelectorAll('.expense-scroll')){
-    const prior=positions.get(rows.dataset.expenseDay);
+  for(const rows of list.querySelectorAll('.expense-scroll,.booking-scroll')){
+    if(rows.classList.contains('booking-scroll')){
+      fitBookingList(rows);
+      for(let i=0;i<3;i++)bookingObserver?.observe(rows.children[i]);
+    }
+    const prior=positions.get(listKey(rows));
     if(prior)rows.scrollTop=prior.atEnd&&prior.count<rows.childElementCount?rows.scrollHeight:prior.top;
   }
 }

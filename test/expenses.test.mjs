@@ -100,11 +100,12 @@ test('paste, locale separators, IME and non-cancelable input preserve at most tw
   }
 });
 
-test('only ten or more purchases get a scroll region, and full text remains available',()=>{
+test('only nine or more purchases get a scroll region, and full text remains available',()=>{
   const {expenseRows}=expenses();
   const entries=Array.from({length:10},(_,id)=>({id,dayId:'day1',category:'交通',name:'一段很长的"消费名称"<1>',cents:2333,currency:'NZD'}));
   assert.equal(expenseRows([]),'');
-  assert.doesNotMatch(expenseRows(entries.slice(0,9)),/expense-scroll|tabindex/);
+  assert.doesNotMatch(expenseRows(entries.slice(0,8)),/expense-scroll|tabindex/);
+  assert.match(expenseRows(entries.slice(0,9)),/expense-scroll/);
   const rows=expenseRows(entries);
   assert.match(rows,/expense-scroll/);
   assert.match(rows,/tabindex="0"/);
@@ -112,6 +113,42 @@ test('only ten or more purchases get a scroll region, and full text remains avai
   assert.match(rows,/title="一段很长的&quot;消费名称&quot;&lt;1>"/);
   assert.match(rows,/NZD 23.33/);
   assert.match(rows,/expense-9/);
+});
+
+test('booking lists scroll from four per day and allow local folding in read-only mode',()=>{
+  const code=readFileSync(new URL('../dist/itinerary.js',import.meta.url),'utf8');
+  const listeners={},panel={hidden:false};
+  const context={
+    document:{addEventListener(type,fn){listeners[type]=fn},getElementById:()=>panel},
+    setInterval(){},saveUiState(){},editingLocked:()=>true,
+    icon:()=>'',esc:String,actionButtons:()=>'',uiState:{bookingExpansion:{}},bookingStateKey:id=>'trip:'+id,
+    state:{expenses:[],bookings:[{dayId:'other'},...[3,2,1].map(id=>({dayId:'A',id,name:'项目'+id,time:'0'+id+':00'}))]}
+  };
+  runInNewContext(code,context);
+  assert.match(context.bookingHtml('empty'),/aria-expanded="false"/);
+  assert.doesNotMatch(context.bookingHtml('A'),/booking-scroll|tabindex/);
+  context.state.bookings.push({dayId:'A',id:4,name:'项目4'});
+  const html=context.bookingHtml('A');
+  assert.match(html,/booking-scroll/);
+  assert.match(html,/预订明细，共 4 条/);
+  assert.match(html,/aria-expanded="true"/);
+  assert.ok(html.indexOf('项目1')<html.indexOf('项目3'));
+  const toggle={dataset:{bookingToggle:'A'},expanded:'true',
+    getAttribute:k=>k==='aria-expanded'?toggle.expanded:'booking-list-A',
+    setAttribute:(k,v)=>toggle.expanded=v};
+  const click=()=>listeners.click({target:{closest:()=>toggle}});
+  const before=JSON.stringify(context.state);
+  click();
+  assert.equal(panel.hidden,true);
+  assert.match(context.bookingHtml('A'),/aria-expanded="false"/);
+  assert.match(context.bookingHtml('other'),/aria-expanded="true"/);
+  click();
+  assert.equal(panel.hidden,false);
+  assert.equal(JSON.stringify(context.state),before);
+  assert.equal(context.uiState.bookingExpansion['trip:A'],true);
+  context.state.bookings=[];
+  assert.match(context.bookingHtml('A'),/aria-expanded="true"/);
+  assert.match(context.bookingHtml('other'),/aria-expanded="false"/);
 });
 
 test('expense names fit the column, reserve four dots and keep graphemes intact',()=>{
@@ -124,7 +161,7 @@ test('expense names fit the column, reserve four dots and keep graphemes intact'
 });
 
 test('day reordering and edits preserve inner scroll, appending at the end keeps the latest entry visible',()=>{
-  const rows=(day,top,n)=>({dataset:{expenseDay:day},scrollTop:top,childElementCount:n+1,clientHeight:400,scrollHeight:n*50});
+  const rows=(day,top,n)=>({classList:{contains:()=>false},dataset:{expenseDay:day},scrollTop:top,childElementCount:n+1,clientHeight:400,scrollHeight:n*50});
   const before=[rows('A',38,12),rows('B',100,10)];
   const after=[rows('B',0,11),rows('A',0,12)];
   const dayList={querySelectorAll:()=>dayList.innerHTML?after:before};

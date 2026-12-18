@@ -62,9 +62,16 @@ function load(){
 }
 function loadUiState(){
   let saved={};try{saved=JSON.parse(localStorage.getItem(UI_KEY))||{}}catch{}
-  const dayExpansion=Object.create(null);
-  if(saved.dayExpansion&&typeof saved.dayExpansion==='object'&&!Array.isArray(saved.dayExpansion))for(const [id,expanded] of Object.entries(saved.dayExpansion))if(typeof expanded==='boolean')dayExpansion[id]=expanded;
-  return{sections:{flights:saved.sections?.flights!==false,tasks:saved.sections?.tasks!==false,notices:saved.sections?.notices!==false},collapsedTaskIds:Array.isArray(saved.collapsedTaskIds)?saved.collapsedTaskIds.filter(id=>typeof id==='string'):[],dayExpansion};
+  function expansionMap(values){
+    const result=Object.create(null);
+    if(values&&typeof values==='object'&&!Array.isArray(values)){
+      for(const [key,open] of Object.entries(values))if(typeof open==='boolean')result[key]=open;
+    }
+    return result;
+  }
+  const dayExpansion=expansionMap(saved.dayExpansion);
+  const bookingExpansion=expansionMap(saved.bookingExpansion);
+  return{bookingExpansion,sections:{flights:saved.sections?.flights!==false,tasks:saved.sections?.tasks!==false,notices:saved.sections?.notices!==false},collapsedTaskIds:Array.isArray(saved.collapsedTaskIds)?saved.collapsedTaskIds.filter(id=>typeof id==='string'):[],dayExpansion};
 }
 function syncTaskParents(data){
   for(const parent of data.tasks.filter(task=>!task.parentId)){
@@ -87,8 +94,13 @@ if(!sharedTripId&&!Array.isArray(state.sectionOrder)){
   }catch{}
 }
 const uiState=loadUiState(),collapsedTaskIds=new Set(uiState.collapsedTaskIds);
+// The creator keeps the local preferences when the draft first gets a share link.
+function bookingStateKey(dayId){
+  const scope=sharedTripId&&sharedTripId!==shareOwner?.id?sharedTripId:'local';
+  return scope+':'+dayId;
+}
 const compactDayQuery=window.matchMedia('(max-width:580px)');
-function saveUiState(){try{localStorage.setItem(UI_KEY,JSON.stringify({sections:uiState.sections,collapsedTaskIds:[...collapsedTaskIds],dayExpansion:uiState.dayExpansion}))}catch{}}
+function saveUiState(){try{localStorage.setItem(UI_KEY,JSON.stringify({sections:uiState.sections,collapsedTaskIds:[...collapsedTaskIds],bookingExpansion:uiState.bookingExpansion,dayExpansion:uiState.dayExpansion}))}catch{}}
 function dayStateKey(day){return day.date||day.id}
 function isDayExpanded(id){return Object.prototype.hasOwnProperty.call(uiState.dayExpansion,id)?uiState.dayExpansion[id]:!compactDayQuery.matches}
 function syncDayState(){
@@ -633,7 +645,7 @@ async function remove(kind,id){
   const list=collection(kind),item=list.find(x=>x.id===id);
   if(!item||!await confirmAction(deletionInfo(kind,item)))return;
   if(editingLocked()||list!==collection(kind)||!list.includes(item))return;
-  if(kind==='day'){state.bookings=state.bookings.filter(b=>b.dayId!==id);state.expenses=state.expenses.filter(e=>e.dayId!==id);state.places=state.places.filter(p=>p.dayId!==id);delete uiState.dayExpansion[dayStateKey(item)];saveUiState()}
+  if(kind==='day'){state.bookings=state.bookings.filter(b=>b.dayId!==id);state.expenses=state.expenses.filter(e=>e.dayId!==id);state.places=state.places.filter(p=>p.dayId!==id);delete uiState.dayExpansion[dayStateKey(item)];delete uiState.bookingExpansion[bookingStateKey(id)];saveUiState()}
   if(kind==='task'&&!item.parentId){for(let i=list.length-1;i>=0;i--)if(list[i].parentId===id)list.splice(i,1);collapsedTaskIds.delete(id);saveUiState()}
   const index=list.findIndex(x=>x.id===id);list.splice(index,1);save();flash('已删除');
 }
@@ -682,6 +694,7 @@ $('#editorForm').addEventListener('submit',ev=>{ev.preventDefault();if(!editing|
     if(!point||!values.name||!state.days.some(d=>d.id===dayId))return;
     const record={id:action==='edit'?id:uid(),dayId,name:values.name,city:point.city,lat:point.lat,lng:point.lng};
     const list=state.places;if(action==='edit')list[list.findIndex(p=>p.id===id)]=record;else list.push(record);
+    placePicker.completeCity(record);
   }
   else if(kind==='booking'){if(!submitBooking(values,editing))return}
   else if(kind==='expense'){const num=Number(values.amount),cents=Math.round(num*100);const category=values.category==='__custom__'?values.customCategory:values.category;if(!Number.isSafeInteger(cents)||cents<=0||!category){alert('请检查消费金额和类别。');return}const record={id:action==='edit'?id:uid(),dayId:action==='edit'?state.expenses.find(e=>e.id===id)?.dayId:dayId,category,name:values.name,cents,currency:values.currency};if(!record.dayId)return;const list=state.expenses;if(action==='edit')list[list.findIndex(e=>e.id===id)]=record;else list.push(record)}

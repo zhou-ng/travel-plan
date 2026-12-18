@@ -76,13 +76,9 @@ dialog.place-editor{
 .place-results b{font-size:14px;line-height:1.5;color:var(--ink)}
 .place-results small{font-size:12px;color:#58716c;line-height:1.5}
 .place-results button svg:last-child{color:#6a8d85;width:16px;transform:rotate(-90deg)}
-.place-results.recent{display:flex;flex-wrap:wrap;gap:7px}
-.place-results.recent strong{width:100%;font-size:12px;color:#58716c}
-.place-results.recent button{width:auto;max-width:100%;padding:7px 12px;min-height:38px;border-radius:9px;background:#edf5ef;border:0}
-.place-results.recent b{font-size:13px;color:var(--deep)}
 @media(hover:hover){
   .place-results button:hover{background:#f2f7f3}
-  .place-results.recent button:hover,.picker-tools button:not(.primary):hover{background:#deede5}
+  .picker-tools button:not(.primary):hover{background:#deede5}
 }
 .picker-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#516e69;font-size:13px}
 .picker-tools button:not(.primary){

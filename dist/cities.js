@@ -53,13 +53,24 @@ window.tripCities=(()=>{
     }
     return best;
   }
+  function inNZ(lat,lng){
+    return lat>=-48&&lat<=-33&&lng>=165&&lng<=180;
+  }
   function fromResult(result){
     const a=result.address||{};
-    const locality=a.city||a.town||a.village||a.hamlet||(['city','town','village','hamlet'].includes(result.addresstype)?result.name:'');
+    const locality=a.city||a.town||a.village||a.hamlet||a.municipality||
+      (['city','town','village','hamlet','municipality'].includes(result.addresstype)?result.name:'');
+    // Nominatim reports Tokyo's special wards as cities, even for city-level reverse lookups.
+    if(a['ISO3166-2-lvl4']==='JP-13'&&/(区|區| Ward|-ku)$/i.test(a.city||''))return '东京';
+    const nz=a.country_code?a.country_code==='nz':result.lat==null||inNZ(+result.lat,+result.lon);
+    if(!nz)return typeof locality==='string'?locality.trim():'';
     return label(locality)||nearby(Number(result.lat),Number(result.lon));
   }
   function cityFor(p){
-    return typeof p.city==='string'?label(p.city):nearby(p.lat,p.lng);
+    if(typeof p.city==='string'&&p.city.trim()){
+      return p.lat==null||inNZ(+p.lat,+p.lng)?label(p.city):p.city.trim();
+    }
+    return nearby(+p.lat,+p.lng);
   }
-  return {fromResult,nearby,cityFor,distance};
+  return {fromResult,nearby,cityFor,distance,inNZ};
 })();

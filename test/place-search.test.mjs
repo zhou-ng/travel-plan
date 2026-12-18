@@ -6,8 +6,8 @@ import {runInNewContext} from 'node:vm';
 const window={};
 const scripts=['place-directory','cities','place-search'].map(name=>
   readFileSync(new URL('../dist/'+name+'.js',import.meta.url),'utf8'));
-runInNewContext(scripts.join('\n'),{window});
-const {local,merge,coordinates,onlineQuery,countryCode}=window.placeSearch;
+runInNewContext(scripts.join('\n'),{window,URLSearchParams});
+const {local,merge,coordinates,onlineQuery,anchors,searchParams}=window.placeSearch;
 
 test('offline suggestions prioritize the town and include multiple nearby points of interest',()=>{
   const results=local('凯库拉');
@@ -40,7 +40,7 @@ test('itinerary stops can be located in Chinese and English without a network re
 });
 
 test('online lookups translate exact local aliases and preserve arbitrary addresses',()=>{
-  assert.equal(countryCode,'nz');
+  assert.equal(searchParams('东京',[]).has('countrycodes'),false);
   assert.equal(onlineQuery('凯库拉'),'Kaikoura');
   assert.equal(onlineQuery('特卡波湖'),'Lake Tekapo');
   assert.equal(onlineQuery(' 96 West End, Kaikōura '),'96 West End, Kaikōura');
@@ -73,8 +73,32 @@ test('Nominatim rows merge with local results without duplicates or losing disti
   const output=merge(nearby,online);
   assert.equal(output.length,nearby.length+1);
   assert.equal(output.at(-1).name,'Cafe');
-  assert.equal(output.at(-1).subtitle,'West End · Kaikōura');
+  assert.match(output.at(-1).subtitle,/凯库拉 · New Zealand · West End/);
   assert.equal(output.at(-1).city,'凯库拉');
   assert.equal(output.at(-1).lat,-42.401);
   assert.equal(merge([],Array.from({length:20},(_,i)=>({lat:-42-i/10,lon:173,name:'Harbour'}))).length,15);
+});
+
+test('global search prefers the current day without filtering distant countries',()=>{
+  const days=[{id:'nz',date:'2027-01-01'},{id:'jp',date:'2027-01-02'},{id:'next',date:'2027-01-03'}];
+  const tokyo={dayId:'jp',lat:35.69,lng:139.7};
+  const places=[{dayId:'nz',lat:-43.5,lng:172.6},tokyo];
+  const near=anchors(days,places,'jp');
+  assert.equal(near[0],tokyo);
+  assert.equal(anchors(days,places,'next')[0],tokyo);
+  const q=searchParams('Tokyo',near);
+  assert.equal(q.get('viewbox'),'138,38,142,34');
+  assert.equal(q.has('bounded')||q.has('countrycodes'),false);
+  const result=merge(local('凯库拉'),[
+    {name:'埃菲尔铁塔',lat:48.858,lon:2.29,address:{country_code:'fr',city:'巴黎'}},
+    {name:'东京塔',lat:35.658,lon:139.745,address:{country_code:'jp',city:'东京'}}
+  ],near);
+  assert.equal(result[0].subtitle,'东京 · 日本');
+  assert.equal(result.at(-1).subtitle,'巴黎 · 法国');
+  assert.ok(result.some(p=>p.subtitle.includes('新西兰')));
+  assert.equal(window.tripCities.fromResult({address:{country_code:'us',city:'Wellington'}}),'Wellington');
+  for(const city of ['港區','台东区','Minato-ku']){
+    assert.equal(window.tripCities.fromResult({address:{country_code:'jp','ISO3166-2-lvl4':'JP-13',city}}),'东京');
+  }
+  assert.equal(window.tripCities.fromResult({address:{country_code:'au',state:'Victoria'}}),'');
 });

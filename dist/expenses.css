@@ -4,14 +4,25 @@
 .expense-scroll{
   --row:51px;
   --head:32px;
-  max-height:calc(var(--head) + 9 * var(--row));
-  max-height:min(65dvh,calc(var(--head) + 9 * var(--row)));
+  --list-height:calc(var(--head) + 8 * var(--row));
+}
+.booking-toggle.section-toggle{gap:7px;min-height:36px;flex:1}
+.booking-count{font-size:11px;font-weight:500;color:var(--muted)}
+.booking-toggle .toggle-indicator{width:25px;height:25px;border-radius:7px}
+.booking-toggle .toggle-indicator svg{width:15px;height:15px}
+.booking-list[hidden]{display:none}
+.booking-empty{padding:10px 0 4px;text-align:center;font-size:12px;color:var(--muted)}
+.booking-scroll{--list-height:var(--booking-height,160px);margin-top:9px}
+.booking-scroll .booking:first-child{margin-top:0}
+.expense-scroll,.booking-scroll{
+  max-height:var(--list-height);
+  max-height:min(65dvh,var(--list-height));
   overflow-y:auto;
-  scroll-padding-top:var(--head);
+  scroll-padding-top:var(--head,0px);
   scrollbar-width:thin;
   scrollbar-color:#a6c7bf transparent;
 }
-.expense-scroll:focus-visible{outline:2px solid var(--lake);outline-offset:2px;border-radius:6px}
+.expense-scroll:focus-visible,.booking-scroll:focus-visible{outline:2px solid var(--lake);outline-offset:2px;border-radius:6px}
 .expense-scroll .expense-row{min-height:var(--row)}
 .expense-scroll .expense-head{
   min-height:var(--head);

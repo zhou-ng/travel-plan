@@ -4,6 +4,49 @@ function setupPlaceEditor(){
   const credit='<div class="picker-credit">地点数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></div>';
   const cache=new Map();
   let point,query,step,map,pin,controller,lastRequest=0,frame,resize;
+  // Search and city lookup share a rate limit and a small in-memory cache.
+  let queue=Promise.resolve();
+  function geocode(path,params,signal){
+    const url='https://nominatim.openstreetmap.org/'+path+'?'+params;
+    const task=queue.then(async()=>{
+      if(cache.has(url))return cache.get(url);
+      if(!navigator.onLine||location.protocol==='file:')throw new Error('offline');
+      const wait=1100-(Date.now()-lastRequest);
+      if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
+      if(signal?.aborted)throw new Error('cancelled');
+      lastRequest=Date.now();
+      const abort=new AbortController();
+      const cancel=()=>abort.abort();
+      signal?.addEventListener('abort',cancel);
+      const timer=setTimeout(cancel,9000);
+      try{
+        const response=await fetch(url,{headers:{Accept:'application/json'},signal:abort.signal,referrerPolicy:'origin',credentials:'omit'});
+        if(!response.ok)throw new Error('unavailable');
+        const data=await response.json();
+        if(!data||data.error)throw new Error('invalid response');
+        if(cache.size>=40)cache.delete(cache.keys().next().value);
+        cache.set(url,data);
+        return data;
+      }finally{
+        clearTimeout(timer);
+        signal?.removeEventListener('abort',cancel);
+      }
+    });
+    queue=task.catch(()=>{});
+    return task;
+  }
+  async function completeCity({id,lat,lng,city}){
+    if(city||!navigator.onLine||location.protocol==='file:')return;
+    const params=new URLSearchParams({lat:lat.toFixed(3),lon:lng.toFixed(3),zoom:10,format:'jsonv2',addressdetails:'1','accept-language':'zh-Hans,zh-CN,zh,en'});
+    let result;
+    try{result=await geocode('reverse',params)}catch{return}
+    const name=tripCities.fromResult(result);
+    const record=state.places.find(p=>p.id===id);
+    if(!name||!record||record.lat!==lat||record.lng!==lng||record.city||editingLocked())return;
+    record.city=name;
+    save(false);
+    refreshWeather();
+  }
   function cleanup(){
     controller?.abort();
     controller=null;
@@ -20,16 +63,6 @@ function setupPlaceEditor(){
     $('#editorTitle').textContent=next==='pick'?'地图选点':editing.action==='edit'?'编辑地点':'添加地点';
     fields.scrollTop=0;
   }
-  function recent(){
-    const unique=new Map();
-    for(const p of [...state.places].reverse()){
-      if(!Number.isFinite(+p.lat)||!Number.isFinite(+p.lng))continue;
-      const key=[p.lat,p.lng].join(',');
-      if(!unique.has(key))unique.set(key,{...p,lat:+p.lat,lng:+p.lng,city:tripCities.cityFor(p)});
-      if(unique.size===5)break;
-    }
-    return [...unique.values()];
-  }
   function search(){
     stage('search',`
       <div class="place-search">
@@ -45,13 +78,12 @@ function setupPlaceEditor(){
     const input=$('#placeQuery'),button=$('#searchPlace'),status=$('#placeSearchStatus');
     const results=$('#placeSearchResults');
     let choices=[];
-    function display(items,isRecent=false){
+    function display(items){
       choices=items;
-      results.classList.toggle('recent',isRecent);
-      results.innerHTML=(isRecent&&items.length?'<strong>最近使用</strong>':'')+items.map((p,i)=>`<button type="button" data-place-result="${i}">
-        ${isRecent?'':icon('pin')}
-        <span><b>${esc(p.name||'使用此坐标')}</b>${!isRecent&&p.subtitle?`<small>${esc(p.subtitle)}</small>`:''}</span>
-        ${isRecent?'':icon('chevron')}</button>`).join('');
+      results.innerHTML=items.map((p,i)=>`<button type="button" data-place-result="${i}">
+        ${icon('pin')}
+        <span><b>${esc(p.name||'使用此坐标')}</b>${p.subtitle?`<small>${esc(p.subtitle)}</small>`:''}</span>
+        ${icon('chevron')}</button>`).join('');
       results.scrollTop=0;
     }
     function update(){
@@ -59,7 +91,7 @@ function setupPlaceEditor(){
       query=input.value.trim();
       status.textContent='';
       button.disabled=!query;
-      if(!query){display(recent(),true);return}
+      if(!query){display([]);return}
       const coords=placeSearch.coordinates(query);
       if(coords){display([coords]);return}
       const items=placeSearch.local(query);
@@ -74,38 +106,28 @@ function setupPlaceEditor(){
       if(/^[+\d−-][\d.+−\s,，-]*[,，\s][\d.+−\s,，-]+$/.test(query)){
         status.textContent='坐标无效，请按纬度、经度的顺序输入。';return;
       }
-      const text=placeSearch.onlineQuery(query);
-      const params=new URLSearchParams({q:text,format:'jsonv2',addressdetails:'1',countrycodes:placeSearch.countryCode,limit:'15','accept-language':'zh-CN,en'});
-      const url='https://nominatim.openstreetmap.org/search?'+params;
+      const near=placeSearch.anchors(state.days,state.places,editing.dayId);
+      const params=placeSearch.searchParams(query,near);
       const local=placeSearch.local(query);
       function showMatches(rows){
-        const combined=placeSearch.merge(local,rows);
+        const combined=placeSearch.merge(local,rows,near);
         status.textContent=!combined.length?'未找到地点，试试英文名称或地图选点。':
           combined.length===local.length?'没有更多结果，试试英文名称或地图选点。':'';
         display(combined);
       }
-      if(cache.has(url)){showMatches(cache.get(url));return}
       if(!navigator.onLine||location.protocol==='file:'){
         status.textContent=local.length?'已显示本地结果，联网后可搜索更多地点。':'在线搜索不可用，可使用本地地点或坐标。';return;
       }
-      if(Date.now()-lastRequest<1100){status.textContent='请稍后再搜索。';return}
-      lastRequest=Date.now();
       button.disabled=true;status.textContent='正在搜索…';
       const request=controller=new AbortController();
-      const timer=setTimeout(()=>request.abort(),10000);
       try{
-        const response=await fetch(url,{headers:{Accept:'application/json'},signal:request.signal,referrerPolicy:'origin',credentials:'omit'});
-        if(!response.ok)throw new Error();
-        const rows=await response.json();
+        const rows=await geocode('search',params,request.signal);
         if(!Array.isArray(rows))throw new Error();
         if(controller!==request)return;
-        if(cache.size>=40)cache.delete(cache.keys().next().value);
-        cache.set(url,rows);
         showMatches(rows);
       }catch{
         if(controller===request)status.textContent=local.length?'在线搜索暂不可用，已显示本地结果。':'在线搜索暂不可用，可在地图上选点。';
       }finally{
-        clearTimeout(timer);
         if(controller===request){controller=null;button.disabled=false}
       }
     }
@@ -143,6 +165,11 @@ function setupPlaceEditor(){
       map=L.map(node,{zoomControl:picking,attributionControl:false,scrollWheelZoom:picking,minZoom:2,maxZoom:18,
         dragging:picking,touchZoom:picking,doubleClickZoom:picking,boxZoom:picking,keyboard:picking});
       if(start)map.setView([start.lat,start.lng],navigator.onLine?(picking?15:14):9);
+      else if(picking&&navigator.onLine&&state.places.some(p=>p.dayId===editing.dayId)){
+        const near=placeSearch.anchors(state.days,state.places,editing.dayId);
+        if(near.length)map.fitBounds(near.map(p=>[p.lat,p.lng]),{padding:[28,28],maxZoom:13});
+        else map.setView(mapInstance.getCenter(),mapInstance.getZoom());
+      }
       else if(mapInstance)map.setView(mapInstance.getCenter(),mapInstance.getZoom());
       else map.setView([-44,169.5],6);
       attachTripMap(map);
@@ -179,9 +206,11 @@ function setupPlaceEditor(){
   function pick(adjust){
     if(!window.L){if(!adjust)$('#placeSearchStatus').textContent='地图暂不可用。';return}
     let chosen=adjust?point:placeSearch.coordinates(query);
+    const near=chosen?[chosen]:placeSearch.anchors(state.days,state.places,editing.dayId);
+    const worldwide=navigator.onLine&&near.some(p=>!tripCities.inNZ(p.lat,p.lng));
     stage('pick',`<div class="picker-tools">
         <button type="button" id="backFromMap">返回</button><span>点击地图选点</span>
-        <button type="button" id="showNZ">新西兰全境</button>
+        <button type="button" id="resetPickMap">${worldwide?'全球视图':'新西兰全境'}</button>
       </div>
       <div id="placePreview" class="place-preview" role="region" aria-label="地图选点"></div>
       <div class="picker-tools">
@@ -196,7 +225,7 @@ function setupPlaceEditor(){
     }
     if(chosen)update(chosen);
     drawMap(chosen,true,update);
-    $('#showNZ').onclick=()=>map?.fitBounds([[-47.5,166],[-34.3,179]],{padding:[10,10]});
+    $('#resetPickMap').onclick=()=>worldwide?map?.setView([20,10],2):map?.fitBounds([[-47.5,166],[-34.3,179]],{padding:[10,10]});
     $('#backFromMap').onclick=adjust?preview:search;
     use.onclick=()=>{
       if(!chosen)return;
@@ -215,6 +244,7 @@ function setupPlaceEditor(){
       if(item)choose({...item,city:tripCities.cityFor(item)});
       else{point=null;search()}
     },
+    completeCity,
     selection:()=>step==='preview'?point:null
   };
 }

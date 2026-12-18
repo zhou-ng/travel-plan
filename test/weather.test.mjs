@@ -105,7 +105,8 @@ test('hourly details filter dates and nulls, preserve zero and cache solar times
   const storage=new Map();
   const current=browser(async url=>{
     const query=new URL(url).searchParams;
-    assert.equal(query.get('timezone'),'Pacific/Auckland');
+    assert.equal(query.get('timezone'),'auto');
+    assert.equal(query.get('timeformat'),'unixtime');
     assert.match(query.get('hourly'),/precipitation_probability/);
     return {ok:true,json:async()=>data};
   },storage);
@@ -179,9 +180,10 @@ test('past dates use historical totals, retain hourly amounts and reload offline
   await flush();
   assert.equal(requests[0].hostname,'archive-api.open-meteo.com');
   const q=requests[0].searchParams;
-  assert.equal(q.get('start_date'),yesterday);
-  assert.equal(q.get('end_date'),yesterday);
-  assert.equal(q.get('timezone'),'Pacific/Auckland');
+  assert.equal(q.get('start_date'),'2026-12-29');
+  assert.equal(q.get('end_date'),today);
+  assert.equal(q.get('timezone'),'auto');
+  assert.equal(q.get('timeformat'),'unixtime');
   assert.match(q.get('daily'),/precipitation_sum/);
   assert.doesNotMatch(q.get('hourly'),/probability/);
   assert.equal(Object.keys(saved).length,1);
@@ -212,7 +214,8 @@ test('history uses the original NZ date even for trips older than 92 days, batch
   render();await flush();render();
   assert.equal(requests.length,1);
   assert.equal(requests[0].searchParams.get('latitude'),'-43.532,-42.400');
-  assert.equal(requests[0].searchParams.get('start_date'),date);
+  assert.equal(requests[0].searchParams.get('start_date'),'2025-01-02');
+  assert.equal(requests[0].searchParams.get('end_date'),'2025-01-04');
   assert.equal(Object.keys(saved).length,1);
   assert.match(page.detail.innerHTML,/0 mm/);
   assert.match(page.detail.innerHTML,/暂无历史天气/);
@@ -244,4 +247,71 @@ test('partial days are retried instead of being saved as complete history',async
   await flush();
   assert.equal(writes,0);
   assert.match(page.detail.innerHTML,/历史天气暂不可用/);
+});
+
+test('same date can be history in Christchurch and forecast in Tokyo, including offline',async()=>{
+  const tokyo={name:'东京',lat:35.68,lng:139.76,id:'tokyo',dayId:'d'};
+  const storage=new Map(),saved={};
+  const page=browser(async url=>{
+    const archive=url.includes('archive-api');
+    const data=archive?historyRow():forecast(17,yesterday);
+    data.timezone=archive?'Pacific/Auckland':'Asia/Tokyo';
+    return {ok:true,json:async()=>data};
+  },storage);
+  const points=[stops[0],tokyo];
+  page.render([pastDay],points,saved,patch=>Object.assign(saved,patch));
+  await flush();
+  const offline=browser(null,storage,false);
+  offline.render([pastDay],points,saved);
+  for(const p of [page,offline]){
+    assert.match(p.detail.innerHTML,/2.6 mm/);
+    assert.match(p.detail.innerHTML,/0%/);
+    assert.match(p.summary.innerHTML,/东京/);
+    assert.doesNotMatch(p.detail.innerHTML,/新西兰时间/);
+  }
+  assert.equal(Object.keys(saved).length,1);
+});
+test('when the resolved timezone is a day ahead, use history instead of a missing forecast',async()=>{
+  const stop={dayId:'d',name:'阿皮亚',lat:-13.834,lng:-171.75};
+  const requests=[];
+  const page=browser(async url=>{
+    requests.push(url);
+    const row=url.includes('archive-api')?historyRow():forecast(28);
+    row.timezone='Pacific/Apia';
+    return {ok:true,json:async()=>row};
+  });
+  page.render([pastDay],[stop]);await flush();await flush();
+  assert.equal(requests.length,2);
+  assert.match(page.summary.innerHTML,/2.6 mm/);
+});
+test('historical solar times and hourly rainfall use the destination offset on that date',async()=>{
+  const date='2026-07-01',saved={};
+  const paris={name:'巴黎',dayId:'d',lat:48.857,lng:2.352};
+  const row=historyRow(date);
+  const start=Date.parse('2026-06-30T23:00:00Z')/1000;
+  row.timezone='Europe/Paris';
+  row.utc_offset_seconds=3600;
+  row.daily.time=[start];
+  row.daily.sunrise=[Date.parse('2026-07-01T03:51:00Z')/1000];
+  row.hourly.time=Array.from({length:72},(_,i)=>start+(i-24)*3600);
+  row.hourly.temperature_2m=Array(72).fill(15);
+  row.hourly.precipitation=row.hourly.time.map((_,i)=>i===23?1:i===47?7:0);
+  const page=browser(async()=>({ok:true,json:async()=>row}));
+  page.render([{...day,date}],[paris],saved,p=>Object.assign(saved,p));
+  await flush();
+  const result=Object.values(saved)[0];
+  assert.equal(result.zone,'Europe/Paris');
+  assert.equal(result.sunrise,'05:51');
+  assert.equal(result.hours.length,24);
+  assert.equal(result.hours[0][0],'00:00');
+  assert.equal(result.rain,1);
+});
+test('legacy weather remains available offline for New Zealand but is not attributed to overseas local time',()=>{
+  const saved={'2026-12-30|-43.532,172.636':{low:1,high:12,code:2,rain:3,hours:Array(24).fill(['08:00',10,2,0,0,0])}};
+  saved['2026-12-30|35.680,139.760']=Object.values(saved)[0];
+  const page=browser(null,new Map(),false);
+  page.render([pastDay],[stops[0]],saved);
+  assert.match(page.summary.innerHTML,/3 mm/);
+  page.render([pastDay],[{...stops[0],lat:35.68,lng:139.76}],saved);
+  assert.equal(page.summary.innerHTML,'');
 });

@@ -17,9 +17,11 @@ function toggleCompletion(items,item){
   }
 }
 
-// Calendar days follow the destination, including daylight saving changes.
-const nzDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Pacific/Auckland'});
-let today=nzDay.format(Date.now()), initialDayView=true;
+// Resolve the device zone each time so a flight or a system zone change needs no reload.
+function deviceDate(){
+  return new Intl.DateTimeFormat('sv-SE').format(Date.now());
+}
+let today=deviceDate(), initialDayView=true;
 function focusToday(day){
   uiState.dayExpansion[dayStateKey(day)]=true;
   syncDayState();
@@ -34,7 +36,7 @@ function updateToday(){
   initialDayView=false;
 }
 function checkDay(){
-  const date=nzDay.format(Date.now());
+  const date=deviceDate();
   if(!document.hidden && today!==date && !$('main').hidden){today=date;render()}
 }
 setInterval(checkDay,60000);
@@ -77,14 +79,23 @@ function bookingExpense(b){
 }
 function bookingHtml(dayId){
   const bookings=(state.bookings||[]).filter(b=>b.dayId===dayId).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
-  if(!bookings.length&&editingLocked())return '';
+  const expanded=uiState.bookingExpansion[bookingStateKey(dayId)]??(bookings.length>0);
+  const scroll=bookings.length>3;
+  const label=`<button type="button" class="section-toggle booking-toggle" data-booking-toggle="${esc(dayId)}"
+      aria-expanded="${expanded}" aria-controls="booking-list-${esc(dayId)}">
+      <strong>预订</strong><span class="booking-count">${bookings.length} 项</span>
+      <span class="toggle-indicator">${icon('chevron')}</span>
+    </button>`;
+  const region=scroll?`role="region" aria-label="预订明细，共 ${bookings.length} 条" tabindex="0"`:'';
   return `<div class="place-block bookings">
-    <div class="place-top"><strong>预订</strong><button class="add-small" data-kind="booking" data-action="add" data-day="${esc(dayId)}">${icon('plus')} 添加预订</button></div>
+    <div class="place-top">${label}<button class="add-small" data-kind="booking" data-action="add" data-day="${esc(dayId)}">${icon('plus')} 添加预订</button></div>
+    <div id="booking-list-${esc(dayId)}" class="booking-list${scroll?' booking-scroll':''}" ${region} ${expanded?'':'hidden'}>
+    ${bookings.length?'':'<div class="booking-empty">暂无预订</div>'}
     ${bookings.map(b=>{
       const recorded=state.expenses.some(e=>e.id==='booking-'+b.id);
       const url=safeBookingLink(b.url);
       const meta=[b.time,b.people?b.people+' 人':'',b.cents?money(b.cents,b.currency):''].filter(Boolean).map(esc).join(' · ');
-      return `<div class="booking">
+      return `<div class="booking" data-booking-id="${esc(b.id)}">
         <div class="booking-head"><strong>${esc(b.name)}</strong><span class="paid ${b.paid?'yes':''}">${b.paid?'已付款':'待付款'}</span><div class="booking-actions">${actionButtons('booking',b.id)}</div></div>
         ${meta?'<div>'+meta+'</div>':''}
         ${b.meeting?`<a href="${esc(navigationUrl(b.meeting))}" target="_blank" rel="noopener noreferrer">${icon('pin')} ${esc(b.meeting)}</a>`:''}
@@ -93,7 +104,7 @@ function bookingHtml(dayId){
           ${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">预订详情 ↗</a>`:''}
           ${recorded?'<span class="recorded">已记账</span>':b.cents?`<button class="add-small" data-log-booking="${esc(b.id)}">${icon('wallet')} 记入消费</button>`:''}
         </div></div>`;
-    }).join('')}</div>`;
+    }).join('')}</div></div>`;
 }
 function submitBooking(values,{id,dayId}){
   const prior=state.bookings.find(b=>b.id===id);
@@ -106,10 +117,30 @@ function submitBooking(values,{id,dayId}){
   const record={id:id||uid(),dayId:prior?.dayId||dayId,name,time,people,meeting,reference,currency,url,cents,category,paid:values.paid==='yes'};
   if(!state.days.some(d=>d.id===record.dayId))return false;
   if(prior)Object.assign(prior,record);
-  else state.bookings.push(record);
+  else{
+    state.bookings.push(record);
+    // A new reservation can appear anywhere in the list, which is sorted by time.
+    requestAnimationFrame(()=>{
+      const card=document.querySelector(`[data-booking-id="${CSS.escape(record.id)}"]`);
+      const list=card?.closest('.booking-scroll');
+      if(!list||!list.clientHeight)return;
+      const box=card.getBoundingClientRect(),view=list.getBoundingClientRect();
+      if(box.top<view.top||box.bottom>view.bottom)list.scrollTop+=box.top-view.top;
+    });
+  }
   return true;
 }
 document.addEventListener('click',event=>{
+  const toggle=event.target.closest('[data-booking-toggle]');
+  if(toggle){
+    const id=toggle.dataset.bookingToggle;
+    const expanded=toggle.getAttribute('aria-expanded')==='true';
+    uiState.bookingExpansion[bookingStateKey(id)]=!expanded;
+    toggle.setAttribute('aria-expanded',String(!expanded));
+    document.getElementById(toggle.getAttribute('aria-controls')).hidden=expanded;
+    saveUiState();
+    return;
+  }
   if(editingLocked())return;
   const button=event.target.closest('[data-day-complete],[data-log-booking]');
   if(!button)return;

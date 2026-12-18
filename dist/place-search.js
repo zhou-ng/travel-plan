@@ -1,7 +1,7 @@
 /* The town directory is available offline. Add commonly visited stops that are
    not towns, keeping the map point separate from the editable display name. */
 window.placeSearch=(()=>{
-  const countryCode='nz';
+  const countries=typeof Intl.DisplayNames==='function'?new Intl.DisplayNames(['zh-CN'],{type:'region'}):null;
   const cities=window.tripCities;
   const stops=[
     // Approximate attraction points for trip planning; the preview allows refinement.
@@ -71,7 +71,7 @@ window.placeSearch=(()=>{
     }
     return matches.sort((a,b)=>a.score-b.score).slice(0,10).map(({p})=>({
       name:p.name,lat:p.lat,lng:p.lng,
-      subtitle:p.name===p.english?'':p.english,
+      subtitle:[p.name===p.english?'':p.english,'新西兰'].filter(Boolean).join(' · '),
       city:cities.nearby(p.lat,p.lng)
     }));
   }
@@ -91,7 +91,29 @@ window.placeSearch=(()=>{
     if(!valid(lat,lng))return null;
     return {name:'',lat,lng,city:cities.nearby(lat,lng),subtitle:lat+', '+lng};
   }
-  function merge(localResults,rows){
+  // Prefer places on the same day, otherwise use the closest day in the plan.
+  function anchors(days,places,dayId){
+    const dates=new Map(days.map(d=>[d.id,Date.parse(d.date)]));
+    const stops=places.filter(p=>valid(p.lat,p.lng)&&dates.has(p.dayId));
+    const gap=p=>Math.abs(dates.get(dayId)-dates.get(p.dayId));
+    const min=Math.min(...stops.map(gap));
+    return stops.filter(p=>gap(p)===min);
+  }
+  function searchParams(query,near){
+    const params=new URLSearchParams({q:onlineQuery(query),format:'jsonv2',addressdetails:'1',limit:'15','accept-language':'zh-Hans,zh-CN,zh,en'});
+    // A coarse preference only. Never restrict matches to this box.
+    const p=near.at(-1);
+    if(p){
+      const x=Math.round(p.lng),y=Math.round(p.lat);
+      params.set('viewbox',[Math.max(-180,x-2),Math.min(90,y+2),Math.min(180,x+2),Math.max(-90,y-2)].join(','));
+    }
+    return params;
+  }
+  function countryName(address){
+    const code=String(address?.country_code||'').toUpperCase();
+    return (/^[A-Z]{2}$/.test(code)&&countries?.of(code))||address?.country||'';
+  }
+  function merge(localResults,rows,near=[]){
     const results=localResults.slice();
     for(const row of rows){
       if(!row||![row.lat,row.lon].every(v=>typeof v==='number'||(typeof v==='string'&&v.trim())))continue;
@@ -105,18 +127,29 @@ window.placeSearch=(()=>{
         const km=cities.distance(p,{lat,lng});
         if(km<0.005)return true;
         if(km>0.35)return false;
-        return key(p.name)===title||key(p.subtitle)===title;
+        return key(p.name)===title||key((p.subtitle||'').split(' · ')[0])===title;
       });
       if(samePlace)continue;
       if(key(parts[0]||'')===title)parts.shift();
-      if(/^(new zealand|新西兰|紐西蘭)$/i.test(parts.at(-1)))parts.pop();
-      results.push({name,lat,lng,subtitle:parts.join(' · '),city:cities.fromResult(row)});
-      if(results.length>=15)break;
+      const city=cities.fromResult(row);
+      const country=countryName(row.address)||parts.at(-1);
+      if(country&&[row.address?.country,country].includes(parts.at(-1)))parts.pop();
+      const labels=[city,country,...parts].filter(s=>s&&key(s)!==title);
+      const subtitle=[...new Set(labels)].join(' · ');
+      results.push({name,lat,lng,subtitle,city});
     }
-    return results;
+    if(near.length){
+      const score=p=>{
+        const km=Math.min(...near.map(ref=>cities.distance(p,ref)));
+        return km<=25?0:km<=200?1:2;
+      };
+      const ranks=new Map(results.map(p=>[p,score(p)]));
+      results.sort((a,b)=>ranks.get(a)-ranks.get(b));
+    }
+    return results.slice(0,15);
   }
   // The directory is ordered by population. Label the largest towns first
   // when space is limited on the offline map.
   const towns=index.filter(p=>p.pop>0||p.english==='Auckland'||p.english==='Wellington');
-  return {countryCode,coordinates,local,onlineQuery,merge,towns};
+  return {anchors,searchParams,coordinates,local,onlineQuery,merge,towns};
 })();
