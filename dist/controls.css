@@ -84,14 +84,20 @@ input[data-task]:focus-visible,.place-more:focus-visible,.place-grip:focus-visib
 #placeMenu [data-choice]:disabled{opacity:.36;cursor:default}
 #placeMenu [data-choice] svg{width:19px;height:19px}
 .leaflet-container .leaflet-control-zoom{
-  margin:12px;border-radius:11px;border:1px solid #c8dad6;overflow:hidden;
+  margin:12px;border-radius:10px;border:1px solid #c8dad6;
   background:#fffffff2;box-shadow:0 2px 8px #20343a26
 }
 .leaflet-container .leaflet-control-zoom a{
-  display:grid;place-items:center;background:transparent;color:var(--lake);height:42px;width:42px;
-  border-color:var(--line);font:500 23px/1 system-ui;text-decoration:none
+  display:grid;place-items:center;position:relative;background:transparent;color:var(--lake);height:36px;width:36px;
+  border-color:var(--line);font:500 20px/1 system-ui;text-decoration:none
 }
-.leaflet-container .leaflet-control-zoom a:hover{background:var(--pale)}
+/* Expand taps outwards only, so + and − do not overlap. */
+.leaflet-container .leaflet-control-zoom a:first-child{border-radius:9px 9px 0 0}
+.leaflet-container .leaflet-control-zoom a:last-child{border-radius:0 0 9px 9px}
+.leaflet-control-zoom a::after{content:"";position:absolute;inset:-5px -3px 0}
+.leaflet-control-zoom a:last-child::after{inset:0 -3px -5px}
+.leaflet-container .leaflet-control-zoom a:active{background:var(--pale)}
+@media(hover:hover){.leaflet-container .leaflet-control-zoom a:hover{background:var(--pale)}}
 /* One layout for all editors, including the trip header and place preview. */
 #editor{--gutter:22px;width:min(540px,calc(100vw - 24px));color:var(--ink);overflow:hidden}
 #editor,#editorForm{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
@@ -120,7 +126,8 @@ dialog [aria-invalid=true]:not([type=date],[type=time]),.native-picker:has([aria
   .flight-top{gap:7px}
   .place-list .place-row{gap:4px}
   .day-top{gap:10px}
-  .day-toggle{gap:6px}
+  .day-toggle{gap:10px}
+  .day-toggle .toggle-indicator{margin-left:-4px}
   .day-status{margin-left:5px}
 }
 @media(max-width:360px){

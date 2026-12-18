@@ -147,8 +147,20 @@ main.wrap{padding-bottom:42px}
 .section-toggle:hover .toggle-indicator{background:#dcece4;border-color:#97bcb0}
 .section-toggle:focus-visible,.task-disclosure:focus-visible{outline:2px solid var(--lake);outline-offset:4px;border-radius:4px}
 .day-top{align-items:center}
-.day-toggle{min-width:0;flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;border:0;background:transparent;color:var(--ink);text-align:left;padding:0;cursor:pointer}
-.day-heading{min-width:0;display:block}
+/* The date and route share one press surface. Stop before the separate completion target. */
+.day-toggle{
+  min-width:0;flex:1;display:flex;align-self:stretch;align-items:center;gap:12px;
+  margin:-8px -4px -8px -9px;padding:8px 4px 8px 9px;border:0;border-radius:10px;
+  color:var(--ink);text-align:left;background:transparent;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  transition:background-color .16s ease-out
+}
+.day-toggle:active{background-color:#176b7814;transition-duration:0s}
+.day-toggle:active .toggle-indicator{background:#d5eae3;border-color:#95bdb2}
+.day-status{-webkit-tap-highlight-color:transparent}
+.day-status:active{box-shadow:0 0 0 5px #28745220}
+@media(prefers-reduced-motion:reduce){.day-toggle{transition:none}}
+.day-heading{min-width:0;flex:1;display:block}
 .day-heading strong{display:block;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
 .day-heading small{display:block;margin-top:3px;color:var(--muted);font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 .day-toggle[aria-expanded="true"] .day-heading small{display:none}
@@ -189,8 +201,8 @@ main.wrap{padding-bottom:42px}
   .wx-end{max-width:6em}
 }
 .day-toggle[aria-expanded="false"] .toggle-indicator svg{transform:rotate(-90deg)}
-.day-toggle:hover .toggle-indicator{background:#dcece4;border-color:#97bcb0}
-.day-toggle:focus-visible{outline:2px solid var(--lake);outline-offset:4px;border-radius:4px}
+@media(hover:hover){.day-toggle:hover:not(:active) .toggle-indicator{background:#dcece4;border-color:#97bcb0}}
+.day-toggle:focus-visible{outline:2px solid var(--lake);outline-offset:1px}
 .day-details{border-top:1px solid var(--line);margin-top:13px;padding-top:13px}
 .day-details[hidden]{display:none!important}
 .day-plan-row{display:flex;align-items:flex-start;gap:12px}
@@ -212,7 +224,7 @@ main.wrap{padding-bottom:42px}
 .map-filter small{display:grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--pale);color:var(--deep);font-size:10px;line-height:1}
 .map-filter[aria-pressed="true"] small{background:#ffffff33;color:white}
 .map-filter:focus-visible{outline:3px solid #176b7855;outline-offset:2px}
-.map-shell{position:relative;height:420px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#e8efe8}
+.map-shell{position:relative;height:440px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#e8efe8}
 .map-credit{margin:7px 2px 0;color:var(--muted);font-size:11px;line-height:1.4;text-align:right}
 .map-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 #mapCanvas{height:100%;width:100%;z-index:0}
@@ -352,7 +364,7 @@ main.wrap{padding-bottom:42px}
   .expense-head{font-size:10px}
   .expense-row{font-size:11px}
   .expense-row .row-actions .icon-button{width:32px;height:32px}
-  .map-shell{height:clamp(440px,65dvh,620px)}
+  .map-shell{height:clamp(456px,67dvh,640px)}
   .map-toolbar{gap:7px}
   .map-filter{min-height:38px;padding:8px 10px}
   .place-row{flex-wrap:wrap;gap:7px}
