@@ -50,19 +50,64 @@ test('share links read the trip but never expose the edit token', async () => {
 
   const afterOwnerSave = await handler(request('GET', null, id));
   const ownerRevision = (await afterOwnerSave.json()).revision;
-  const invited = await handler(request('PATCH', { action: 'invite', id, token, revision: ownerRevision }));
-  assert.equal(invited.status, 200);
-  const { code, revision } = await invited.json();
-  assert.match(code, /^[A-HJ-NP-Z2-9]{12}$/);
-  assert.equal((await handler(request('PATCH', { action: 'join', id, code }))).status, 200);
-  assert.equal((await handler(request('PATCH', { action: 'join', id, code: '0'.repeat(32) }))).status, 403);
-  const stale = await handler(request('PUT', { id, code, revision: ownerRevision, trip: sample() }));
-  assert.equal(stale.status, 409);
-  const sectionOrder = ['map','tasks','days','flights','notices'];
-  const collaboratorUpdate = await handler(request('PUT', { id, code, revision, trip: { ...savedTrip, sectionOrder } }));
-  assert.equal(collaboratorUpdate.status, 200);
-  const afterReorder = await (await handler(request('GET', null, id))).json();
-  assert.deepEqual(afterReorder.trip, { ...savedTrip, sectionOrder });
+  const patch = (action, fields={}) => handler(request('PATCH', { action, id, ...fields }));
+  const manage = async (action='members', fields={}) => {
+    const response=await patch(action,{token,...fields});
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const {invite,members}=await manage();
+  assert.deepEqual(members,[]);
+  assert.match(invite,/^[A-Za-z0-9_-]{22}$/);
+  assert.equal((await manage()).invite,invite);
+  assert.equal((await patch('members')).status,403);
+  assert.equal((await patch('join',{invite,name:'  '})).status,400);
+  assert.equal((await patch('join',{invite:'wrong',name:'test'})).status,403);
+  const join=async (name,invitation=invite)=>{
+    const response=await patch('join',{name,invite:invitation});
+    assert.equal(response.status,200);
+    return (await response.json()).memberToken;
+  };
+  const first=await join('小林');
+  const second=await join('电脑');
+  assert.notEqual(first,second);
+  assert.match(first,/^[a-f0-9]{64}$/);
+  const list=await manage();
+  assert.deepEqual(list.members.map(m=>m.name),['小林','电脑']);
+  assert.equal(list.members[0].hash,undefined);
+  for(const secret of [first,second,token,invite])assert.ok(!JSON.stringify(records.get(id)).includes(secret));
+  const publicData=await (await handler(request('GET',null,id))).json();
+  assert.deepEqual(Object.keys(publicData).sort(),['revision','trip']);
+  assert.equal(publicData.revision,ownerRevision);
+  for(const action of ['members','reset','remove']){
+    assert.equal((await patch(action,{token:first,memberId:list.members[0].id})).status,403);
+  }
+  const save=(credential,revision=ownerRevision,trip=savedTrip)=>handler(request('PUT',{id,revision,trip,...credential}));
+  assert.equal((await save({invite})).status,403);
+  assert.equal((await save({memberToken:first},'stale')).status,409);
+  const reset=await manage('reset');
+  assert.notEqual(reset.invite,invite);
+  assert.equal((await patch('join',{name:'迟到',invite})).status,403);
+  const sectionOrder=['map','tasks','days','flights','notices'];
+  const changed={...savedTrip,sectionOrder};
+  const saved=await save({memberToken:first},ownerRevision,changed);
+  assert.equal(saved.status,200);
+  const {revision}=await saved.json();
+  const removed=await manage('remove',{memberId:list.members[0].id});
+  assert.deepEqual(removed.members.map(m=>m.name),['电脑']);
+  assert.notEqual(removed.invite,reset.invite);
+  assert.equal((await patch('join',{name:'迟到',invite:reset.invite})).status,403);
+  assert.equal((await save({memberToken:first},revision)).status,403);
+  for(const [credential,expected] of [[first,false],[second,true]]){
+    const read=request('GET',null,id);
+    read.headers.set('X-Trip-Member',credential);
+    const result=await (await handler(read)).json();
+    assert.equal(result.canEdit,expected);
+    assert.deepEqual(result.trip,changed);
+  }
+  assert.equal((await save({memberToken:second},revision,changed)).status,200);
+  const third=await join('新设备',removed.invite);
+  assert.notEqual(third,first);
   const separate = await (await handler(request('POST', { trip: sample() }))).json();
   const other = await (await handler(request('GET', null, separate.id))).json();
   assert.deepEqual(other.trip, sample());
@@ -75,11 +120,36 @@ test('rejects malformed ids and malformed trip data', async () => {
   assert.equal((await handler(request('GET', null, '0'.repeat(32)))).status, 404);
 });
 
-test('previous 32-character trip links still open, but previous collaboration codes cannot edit', async () => {
+test('existing trip links open but legacy collaboration codes cannot join or save', async () => {
   const id = 'a'.repeat(32);
-  const code = 'b'.repeat(32);
+  const code = 'B'.repeat(12);
   const record = { trip: sample(), revision: 'old', ownerHash: '0'.repeat(64), collaboratorHash: createHash('sha256').update(code).digest('hex') };
   const handler = createHandler(() => ({ getWithMetadata: async key => key === id ? { data: record, etag: '"old"' } : null }));
   assert.equal((await handler(request('GET', null, id))).status, 200);
-  assert.equal((await handler(request('PATCH', { action: 'join', id, code }))).status, 403);
+  assert.equal((await handler(request('PATCH', { action: 'join', id, code, name:'old' }))).status, 403);
+  assert.equal((await handler(request('PUT', {id,revision:'old',trip:sample(),code}))).status,403);
+});
+
+test('invite management retries against the latest trip without overwriting concurrent edits',async()=>{
+  const token='a'.repeat(64);
+  let attempts=0;
+  const data={trip:sample(),ownerHash:createHash('sha256').update(token).digest('hex'),revision:'before'};
+  const handler=createHandler(()=>({
+    getWithMetadata:async()=>({data:structuredClone(data),etag:data.revision}),
+    setJSON:async(id,updated,options)=>{
+      attempts++;
+      if(attempts===1){
+        data.revision='after';
+        data.trip.trip.title='updated';
+        return {modified:false};
+      }
+      assert.equal(options.onlyIfMatch,'after');
+      assert.equal(updated.trip.trip.title,'updated');
+      assert.equal(updated.revision,'after');
+      return {modified:true};
+    }
+  }));
+  const result=await handler(request('PATCH',{action:'members',id:'a'.repeat(12),token}));
+  assert.equal(result.status,200);
+  assert.equal(attempts,2);
 });

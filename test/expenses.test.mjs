@@ -40,6 +40,7 @@ test('expense and booking inputs use decimal keyboards with required and optiona
   const {amountInput}=expenses();
   const required=amountInput('23.33',true);
   assert.match(required,/inputmode="decimal"/);
+  for(const input of [required,amountInput('',false)])assert.doesNotMatch(input,/placeholder=|最多两位小数/);
   assert.match(required,/value="23.33" required/);
   assert.doesNotMatch(amountInput('',false),/required/);
   const pattern=new RegExp('^'+required.match(/pattern="([^"]+)"/)[1]+'$');

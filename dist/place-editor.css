@@ -1,0 +1,151 @@
+/* Use the same spacing and controls as the other form dialogs. */
+dialog.place-editor{
+  --gutter:22px;
+  width:min(500px,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px);
+  color:var(--ink);
+  overflow:hidden;
+}
+.place-editor .editor{
+  display:flex;
+  flex-direction:column;
+  max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px);
+  padding:0;
+}
+.place-editor .editor-head{
+  align-items:center;
+  flex:none;
+  padding:16px var(--gutter) 12px;
+  border-bottom:1px solid var(--line);
+}
+.place-editor #editorOverline{display:none}
+.place-editor h3{margin:0;font-size:21px}
+.place-editor .fields{
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:16px var(--gutter);
+  gap:12px;
+}
+.place-editor .fields>*{flex:none;min-width:0}
+.place-editor .editor-actions{
+  flex:none;
+  margin:0;
+  padding:12px var(--gutter);
+  border-top:1px solid var(--line);
+  background:var(--paper);
+}
+.place-editor:not([data-place-step="preview"]) .editor-actions{display:none}
+.place-editor .button{min-height:44px;font-size:14px;white-space:nowrap}
+.place-editor .editor-actions .button{min-width:76px}
+.place-editor button:disabled{opacity:.55;cursor:default}
+.place-editor button:focus-visible{outline:2px solid var(--lake);outline-offset:-2px}
+.place-editor input{min-height:44px;font-size:16px;line-height:1.4}
+.place-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#placeQuery{min-width:0;padding:10px 11px;border:1px solid #cbdad4;border-radius:9px;color:var(--ink);background:#fff}
+#placeQuery:focus{outline:none;border-color:var(--lake);box-shadow:0 0 0 3px #176b7820}
+#placeQuery::placeholder{font-size:14px}
+#placeSearchStatus{font-size:13px;color:var(--deep)}
+#placeSearchStatus:empty,.place-results:empty{display:none}
+.place-results{
+  max-height:min(42dvh,310px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#afcbbf transparent;
+}
+.place-results button{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  background:transparent;
+  color:var(--lake);
+  border:0;
+  border-radius:0;
+  padding:10px 4px;
+  min-height:46px;
+  text-align:left;
+}
+.place-results button+button{border-top:1px solid var(--line)}
+.place-results button span{display:grid;gap:2px;min-width:0;flex:1}
+.place-results b,.place-results small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place-results b{font-size:14px;line-height:1.5;color:var(--ink)}
+.place-results small{font-size:12px;color:#58716c;line-height:1.5}
+.place-results button svg:last-child{color:#6a8d85;width:16px;transform:rotate(-90deg)}
+.place-results.recent{display:flex;flex-wrap:wrap;gap:7px}
+.place-results.recent strong{width:100%;font-size:12px;color:#58716c}
+.place-results.recent button{width:auto;max-width:100%;padding:7px 12px;min-height:38px;border-radius:9px;background:#edf5ef;border:0}
+.place-results.recent b{font-size:13px;color:var(--deep)}
+@media(hover:hover){
+  .place-results button:hover{background:#f2f7f3}
+  .place-results.recent button:hover,.picker-tools button:not(.primary):hover{background:#deede5}
+}
+.picker-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#516e69;font-size:13px}
+.picker-tools button:not(.primary){
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  border:0;
+  background:#edf5ef;
+  color:var(--lake);
+  border-radius:9px;
+  font-size:13px;
+  font-weight:700;
+  min-height:42px;
+  padding:8px 12px;
+}
+.picker-tools button:only-child{flex:1}
+.picker-tools svg{width:16px;height:16px}
+.place-editor[data-place-step="preview"] .picker-tools button{flex:1}
+.picker-credit{font-size:11px;line-height:1.4;color:#58716c;text-align:right}
+.picker-credit a{color:inherit;text-underline-offset:2px}
+.place-preview{
+  isolation:isolate;
+  width:100%;
+  height:clamp(148px,26dvh,235px);
+  border-radius:12px;
+  border:1px solid var(--line);
+}
+.place-editor[data-place-step="pick"] .place-preview{height:clamp(190px,52dvh,425px);cursor:crosshair}
+#pickedCoords{font-size:12px;font-variant-numeric:tabular-nums}
+.picked-pin svg{width:34px;height:34px;fill:var(--lake);stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 2px 3px #123c4270)}
+.map-schematic.leaflet-container{background:#d3e8ed}
+.map-town{
+  pointer-events:none;
+  font:600 11px/18px system-ui,sans-serif;
+  color:#3d635c;
+  text-shadow:0 0 2px #fff,1px 1px 0 #fff,-1px -1px 0 #fff;
+  text-align:center;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+}
+.map-schematic::after{
+  content:"简图 · 无街道详情";
+  position:absolute;
+  z-index:450;
+  bottom:7px;
+  right:8px;
+  color:var(--deep);
+  background:#fffefae6;
+  pointer-events:none;
+  padding:3px 7px;
+  border-radius:5px;
+  font:12px/1.5 system-ui,sans-serif;
+}
+@media(max-width:580px){
+  dialog.place-editor{--gutter:16px}
+  .place-editor .editor-head{padding-block:12px}
+  .place-editor .fields{padding-block:14px}
+  .picker-tools button:not(.primary){padding-inline:9px}
+}
+@media(max-width:355px){
+  .picker-tools{gap:5px;font-size:12px}
+  .picker-tools button:not(.primary){font-size:12px;padding-inline:7px}
+  .place-editor .button{padding-inline:11px}
+}

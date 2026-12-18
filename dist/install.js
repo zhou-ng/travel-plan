@@ -18,7 +18,8 @@
         input.setCustomValidity('请粘贴本站的行程分享链接。');
         input.reportValidity();return;
       }
-      location.assign('./?trip='+id);
+      dialog.close();
+      location.assign('./?trip='+id+(url.hash.startsWith('#invite=')?url.hash:''));
     };
   }
   if(standalone&&!location.search){

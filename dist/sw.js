@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v18-expenses-location';
+const CACHE_NAME = 'travel-plan-shell-v26-amount';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,12 @@ const SHELL = [
   './app.js',
   './expenses.css',
   './expenses.js',
+  './map-data.js',
+  './map-layer.js',
+  './place-search.js',
+  './place-editor.js',
+  './place-editor.css',
+  './collaboration.js',
   './itinerary.js',
   './merge.js',
   './install.js',
@@ -45,12 +51,21 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.includes('/.netlify/')) return;
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(async () => (await caches.match('./index.html')) || Response.error()));
-    return;
-  }
-  event.respondWith(fetch(request,{cache:'no-cache'}).then(response => {
-    if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-    return response;
-  }).catch(async () => (await caches.match(request)) || Response.error()));
+  // Cache only the complete shell installed above, never URLs with trip data.
+  const key = request.mode === 'navigate' ? './index.html' : SHELL.find(path => new URL(path, self.location.href).pathname === url.pathname);
+  if (!key) return;
+  event.respondWith((async () => {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 6500);
+    try {
+      const response = await fetch(request, {cache:'no-cache',signal:abort.signal});
+      if (response.ok || response.status < 500) return response;
+    } catch {
+      // The user can be offline even when the browser still reports a connection.
+    } finally {
+      clearTimeout(timeout);
+    }
+    const cache = await caches.open(CACHE_NAME);
+    return (await cache.match(key)) || Response.error();
+  })());
 });

@@ -1,6 +1,6 @@
 function amountInput(value,required){
-  return `<input id="field-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="最多两位小数"
-    pattern="(?=.*[1-9])[0-9]+([.][0-9]{0,2})?" title="请输入大于零的金额，最多两位小数"
+  return `<input id="field-amount" name="amount" type="text" inputmode="decimal" autocomplete="off"
+    pattern="(?=.*[1-9])[0-9]+([.][0-9]{0,2})?" title="请输入大于零的金额"
     value="${esc(value)}" ${required?'required':''}>`;
 }
 
