@@ -1,3 +1,14 @@
+// WebKit can match :focus-visible after a tap opens a native dialog.
+// Preserve focus for Escape, Tab and the safe default action in confirmations.
+document.addEventListener('pointerdown',()=>{
+  document.documentElement.setAttribute('data-pointer','');
+},{capture:true,passive:true});
+document.addEventListener('keydown',event=>{
+  if(!event.metaKey&&!event.ctrlKey&&!event.altKey&&!event.isComposing){
+    document.documentElement.removeAttribute('data-pointer');
+  }
+},true);
+
 // Keep feedback inside the active modal, including the browser's top layer.
 let flashTimer;
 function flash(message){

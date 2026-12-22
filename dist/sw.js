@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v35-section-spacing';
+const CACHE_NAME = 'travel-plan-shell-v36-pointer-focus';
 const SHELL = [
   './',
   './index.html',

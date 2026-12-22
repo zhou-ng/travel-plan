@@ -115,7 +115,7 @@ main.wrap{padding-bottom:42px}
 .flight-complete{border-color:#accfbb;background:#f7fbf6}
 .flight-complete .flight-icon{color:#216446;background:#ddf1e4}
 .flight-status[aria-pressed="true"]{border-color:#287452;background:#287452;color:white}
-@media(hover:hover){.flight-status:enabled:hover{box-shadow:0 0 0 4px #2874521c}}
+@media(hover:hover){.flight-status:enabled:hover{border-color:var(--checked)}}
 .flight-actions{display:flex;flex:none;gap:2px}
 .flight-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
 .flight-moment{min-width:0;padding:10px 12px;background:#f0f4ef;border-radius:8px}
@@ -160,7 +160,7 @@ main.wrap{padding-bottom:42px}
 .day-toggle:active{background-color:#176b7814;transition-duration:0s}
 .day-toggle:active .toggle-indicator{background:#d5eae3;border-color:#95bdb2}
 .day-status{-webkit-tap-highlight-color:transparent}
-.day-status:active{box-shadow:0 0 0 5px #28745220}
+.flight-status:enabled:active{transform:scale(.92)}
 @media(prefers-reduced-motion:reduce){.day-toggle{transition:none}}
 .day-heading{min-width:0;flex:1;display:block}
 .day-heading strong{display:block;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
@@ -255,9 +255,10 @@ main.wrap{padding-bottom:42px}
 .place-row{counter-increment:place;display:flex;align-items:center;gap:9px;min-height:43px;border-top:1px dashed var(--line);padding:5px 0}
 .place-row::before{content:counter(place);display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;background:var(--pale);color:var(--lake);font-size:11px;font-weight:800}
 .place-name{min-width:0;flex:1;font-size:12px;font-weight:700;overflow-wrap:anywhere}
-.editor-close{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#f2f6f1;color:var(--deep)}
+.editor-close{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;background:#f2f6f1;color:var(--deep)}
 .editor-close svg{width:21px;height:21px;stroke-width:2.2}
-.editor-close:hover{background:var(--pale);border-color:#b9d2c5}
+@media(hover:hover){.editor-close:hover{background:var(--pale)}}
+.editor-close:active{background:#dcece4}
 .editor-close:focus-visible{outline:3px solid #176b7855;outline-offset:2px}
 .editor .field{min-width:0}
 .field .native-picker{

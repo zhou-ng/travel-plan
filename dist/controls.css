@@ -1,5 +1,8 @@
 /* Shared controls. Keep touch targets independent of the size of their glyphs. */
 :root{--tap:40px;--edit:#487575;--delete:#ad5650;--checked:#287452}
+/* Suppress pointer focus rings only. Keep field validation and keyboard outlines. */
+html[data-pointer] :is(button,a[href],[role="button"],summary,input[type="checkbox"],input[type="radio"],.booking-scroll,.expense-scroll):focus,
+html[data-pointer] .transport-options input:focus + span{outline:none!important}
 #tripTitle,#tripDestination,.day-heading strong,.day-stay,.task-main strong,.notice-main strong,
 .place-name,.drive-leg span,.booking-head strong,.booking>a,.expense-row .category,
 .map-popup strong,.wx-members button,.member-info>span,#currentMember,#placeMenuTitle,
