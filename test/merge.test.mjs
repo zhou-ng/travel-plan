@@ -21,6 +21,22 @@ test('completion, bookings, lodging and section order merge independently on leg
   assert.equal(trip.sectionOrder[0],'days');
   assert.equal(base.days[0].completed,undefined);
 });
+test('preparation costs merge with checkmarks and remain independent of day deletion',()=>{
+  const [base,a,b]=versions();
+  for(const data of [base,a,b])data.tasks=[{id:'p',done:false},{id:'c',parentId:'p',done:false}];
+  a.days=[];
+  Object.assign(a.tasks[1],{currency:'CNY',cents:10020});
+  b.tasks[1].done=true;
+  const {trip}=merge(base,a,b);
+  assert.equal(trip.days.length,0);
+  assert.equal(trip.expenses.length,0);
+  assert.equal(trip.tasks[1].done,true);
+  assert.equal(trip.tasks[1].cents,10020);
+  assert.equal(trip.tasks[1].currency,'CNY');
+  Object.assign(b.tasks[1],{currency:'NZD',cents:3000});
+  assert.equal(merge(base,a,b).conflict,'出发准备');
+});
+
 test('same-field conflicts need a choice and keep independent edits',()=>{
   const [base,a,b]=versions();
   a.days[0].stay='A';

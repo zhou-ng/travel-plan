@@ -48,6 +48,20 @@ test('expense and booking inputs use decimal keyboards with required and optiona
   for(const n of ['0.00','-7','1e3','23.333'])assert.ok(!pattern.test(n));
 });
 
+test('preparation charges are optional, use cents, and can be cleared without losing task details',()=>{
+  const {setTaskExpense}=expenses();
+  const task={id:'child',parentId:'parent',done:true,name:'电话卡'};
+  const original={...task};
+  assert.equal(setTaskExpense(task,'','CNY'),true);
+  assert.deepEqual(task,original);
+  assert.equal(setTaskExpense(task,'20.05','NZD'),true);
+  assert.deepEqual(task,{...original,cents:2005,currency:'NZD'});
+  assert.equal(setTaskExpense(task,'19.90','CNY'),true);
+  assert.deepEqual(task,{...original,cents:1990,currency:'CNY'});
+  assert.equal(setTaskExpense(task,'','CNY'),true);
+  assert.deepEqual(task,original);
+});
+
 test('third fractional digit is prevented before insertion, but selection edits are accepted',()=>{
   const {field,insert}=amount();
   for(const d of '23.33')assert.equal(insert(d),true);

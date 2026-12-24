@@ -43,6 +43,21 @@ function amountInput(value,required){
   form.addEventListener('compositionend',cleanAmount);
 })();
 
+// Store the charge on its task so checking it off never posts a second expense.
+function setTaskExpense(task,amount,currency){
+  delete task.amount;
+  if(!amount){
+    delete task.cents;
+    delete task.currency;
+    return true;
+  }
+  const cents=Math.round(Number(amount)*100);
+  if(!Number.isSafeInteger(cents)||cents<=0)return fieldError('amount','请检查消费金额。');
+  task.cents=cents;
+  task.currency=currency;
+  return true;
+}
+
 function expenseRows(entries){
   if(!entries.length)return '';
   const scroll=entries.length>=9;

@@ -334,7 +334,13 @@ async function loadSharedTrip(discard=false){
     }else{$('#shareLoadMessage').textContent=`无法打开分享行程：${error.message}。请先联网打开一次，再使用离线查看。`;$('#retryShareLoad').hidden=false}
   }
 }
-function totals(list){return{NZD:list.filter(e=>e.currency==='NZD').reduce((n,e)=>n+e.cents,0),CNY:list.filter(e=>e.currency==='CNY').reduce((n,e)=>n+e.cents,0)}}
+function totals(list){
+  const sums={NZD:0,CNY:0};
+  for(const {currency,cents} of list){
+    if((currency==='NZD'||currency==='CNY')&&Number.isSafeInteger(cents))sums[currency]+=cents;
+  }
+  return sums;
+}
 function totalsText(t){return [t.NZD?money(t.NZD,'NZD'):'',t.CNY?money(t.CNY,'CNY'):''].filter(Boolean).join(' · ')||'暂无消费'}
 function actionButtons(kind,id){return`<button class="icon-button" data-kind="${kind}" data-action="edit" data-id="${esc(id)}" aria-label="编辑">${icon('edit')}</button><button class="icon-button danger" data-kind="${kind}" data-action="delete" data-id="${esc(id)}" aria-label="删除">${icon('trash')}</button>`}
 function flightMoment(label,date,time){return`<div class="flight-moment"><span class="flight-moment-label">${label}</span><strong><span>${date?dateLabel(date):'日期待填'}</span><span>${esc(time||'时间待填')}</span></strong></div>`}
@@ -404,9 +410,13 @@ function flightHtml(f){
     </div>
   </article>`;
 }
+function taskContent(task){
+  const amount=task.cents?`<span class="task-amount">${money(task.cents,task.currency)}</span>`:'';
+  return `<span class="task-main"><strong title="${esc(task.name)}">${esc(task.name)}</strong>${task.note?`<small>${esc(task.note)}</small>`:''}${amount}</span>`;
+}
 function taskGroupHtml(t){
   const children=state.tasks.filter(item=>item.parentId===t.id),expanded=!collapsedTaskIds.has(t.id);
-  return`<article class="task-group"><div class="task-parent ${t.done?'done':''}"><input type="checkbox" data-task="${esc(t.id)}" ${t.done?'checked':''} aria-label="完成 ${esc(t.name)}"><button class="task-disclosure" type="button" data-task-toggle="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="task-children-${esc(t.id)}">${icon('chevron')}<span class="task-main"><strong title="${esc(t.name)}">${esc(t.name)}</strong>${t.note?`<small>${esc(t.note)}</small>`:''}</span><span class="task-count">${children.length} 项</span></button><div class="task-actions">${actionButtons('task',t.id)}</div></div><div class="task-children" id="task-children-${esc(t.id)}" ${expanded?'':'hidden'}>${children.map(child=>`<div class="task-child ${child.done?'done':''}"><input type="checkbox" data-task="${esc(child.id)}" ${child.done?'checked':''} aria-label="完成 ${esc(child.name)}"><div class="task-main"><strong title="${esc(child.name)}">${esc(child.name)}</strong>${child.note?`<small>${esc(child.note)}</small>`:''}</div><div class="task-actions">${actionButtons('task',child.id)}</div></div>`).join('')}<button class="add-small task-add-child" type="button" data-kind="task" data-action="add" data-parent="${esc(t.id)}">${icon('plus')} 添加子项</button></div></article>`;
+  return`<article class="task-group"><div class="task-parent ${t.done?'done':''}"><input type="checkbox" data-task="${esc(t.id)}" ${t.done?'checked':''} aria-label="完成 ${esc(t.name)}"><button class="task-disclosure" type="button" data-task-toggle="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="task-children-${esc(t.id)}">${icon('chevron')}${taskContent(t)}<span class="task-count">${children.length} 项</span></button><div class="task-actions">${actionButtons('task',t.id)}</div></div><div class="task-children" id="task-children-${esc(t.id)}" ${expanded?'':'hidden'}>${children.map(child=>`<div class="task-child ${child.done?'done':''}"><input type="checkbox" data-task="${esc(child.id)}" ${child.done?'checked':''} aria-label="完成 ${esc(child.name)}">${taskContent(child)}<div class="task-actions">${actionButtons('task',child.id)}</div></div>`).join('')}<button class="add-small task-add-child" type="button" data-kind="task" data-action="add" data-parent="${esc(t.id)}">${icon('plus')} 添加子项</button></div></article>`;
 }
 function dayHtml(d){
   const entries=state.expenses.filter(e=>e.dayId===d.id),places=state.places.filter(p=>p.dayId===d.id),summary=totalsText(totals(entries)),dayKey=dayStateKey(d),expanded=isDayExpanded(dayKey);
@@ -531,7 +541,7 @@ function render(){
   $('#tripTitle').title=$('#tripTitle').textContent=state.trip.title||'旅行计划';
   $('#tripDates').textContent=state.trip.start&&state.trip.end?`${dateLabel(state.trip.start)} — ${dateLabel(state.trip.end)}`:state.trip.start||state.trip.end?`${state.trip.start?dateLabel(state.trip.start):'未设置'} — ${state.trip.end?dateLabel(state.trip.end):'未设置'}`:'未设置';
   $('#tripDestination').title=$('#tripDestination').textContent=state.trip.destination||'未设置';
-  $('#totalSummary').textContent=totalsText(totals(state.expenses));
+  $('#totalSummary').textContent=totalsText(totals([...state.expenses,...state.tasks]));
   const flights=cardsByCompletion(state.flights);
   $('#flightList').innerHTML=flights.length?flights.map(flightHtml).join(''):`<div class="empty">暂无出行安排</div>`;
   renderDayList(cardsByCompletion(state.days,true).map(dayHtml).join(''));
@@ -563,7 +573,7 @@ const schemas={
   place:{title:'行程地点',fields:[]},
   booking:{title:'预订信息'},
   expense:{title:'消费',fields:[['category','类别','select',true],['name','消费项目名称','text',true],['amount','金额','number',true],['currency','币种','currency',true]]},
-  task:{title:'准备事项',fields:[['name','事项名称','text',true],['note','备注','text',false]]},
+  task:{title:'准备事项',fields:[['name','事项名称','text',true],['note','备注','text',false],['amount','消费金额（选填）','number',false],['currency','币种','currency',false]]},
   notice:{title:'注意事项',fields:[['name','事项名称','text',true],['note','补充说明','textarea',false]]}
 };
 function collection(kind){return kind==='booking'?state.bookings:kind==='flight'?state.flights:kind==='day'?state.days:kind==='expense'?state.expenses:kind==='place'?state.places:kind==='notice'?state.notices:state.tasks}
@@ -586,6 +596,7 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
   const title=kind==='task'&&(parentId||item?.parentId)?'准备子项':schemas[kind].title;
   $('#editorTitle').textContent=(action==='add'?'添加':'编辑')+title;
   $('#editor').classList.toggle('booking-dialog',kind==='booking');
+  $('#editorFields').classList.toggle('task-fields',kind==='task');
   if(kind==='flight'){
     const fields=Object.fromEntries(schemas.flight.fields.map(field=>[field[0],field]));
     const flightField=(name,label)=>fieldHtml(label?[name,label,fields[name][2],fields[name][3]]:fields[name],item?.[name]??'');
@@ -593,7 +604,12 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
     $('#editorFields').innerHTML=`<div class="flight-editor-route">${transportField(item)}${flightField('from')}${flightField('to')}</div><div class="flight-editor-times"><fieldset class="flight-editor-leg"><legend>出发</legend><div class="flight-editor-date-time">${flightField('date','日期')}${flightField('departure','时间')}</div></fieldset><fieldset class="flight-editor-leg"><legend>抵达</legend><div class="flight-editor-date-time">${flightField('arrivalDate','日期')}${flightField('arrival','时间')}</div></fieldset></div>${flightField('note')}`;
   }else{
     $('#editorFields').classList.remove('flight-editor-fields');
-    $('#editorFields').innerHTML=kind==='booking'?bookingFields(item):schemas[kind].fields.map(field=>fieldHtml(field,field[0]==='amount'&&item?(item.cents/100).toFixed(2):item?.[field[0]]??(field[0]==='category'?'餐饮':field[0]==='currency'?'NZD':''))).join('');
+    const defaults={category:'餐饮',currency:kind==='task'?'CNY':'NZD'};
+    $('#editorFields').innerHTML=kind==='booking'?bookingFields(item):schemas[kind].fields.map(field=>{
+      const key=field[0];
+      const value=key==='amount'&&item?.cents?(item.cents/100).toFixed(2):item?.[key]??defaults[key]??'';
+      return fieldHtml(field,value);
+    }).join('');
   }
   $('#editor').classList.toggle('place-editor',kind==='place');
   if(kind==='place'){
@@ -633,8 +649,10 @@ function deletionInfo(kind,item){
     }).filter(Boolean);
     if(related.length)detail='将同时删除 '+related.join('、')+'。';
   }else if(kind==='task'){
-    const count=state.tasks.filter(t=>t.parentId===item.id).length;
-    if(count)detail='将同时删除 '+count+' 个子项。';
+    const children=state.tasks.filter(t=>t.parentId===item.id);
+    if(children.length)detail='将同时删除 '+children.length+' 个子项。';
+    const sum=totals([item,...children]);
+    if(sum.NZD||sum.CNY)detail+='已记支出将减少 '+totalsText(sum)+'。';
     if(item.parentId)labels.task='准备子项';
   }else if(kind==='flight'){
     subject=[item.date,item.flightNo,[item.from,item.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
@@ -718,6 +736,7 @@ $('#editorForm').addEventListener('submit',ev=>{ev.preventDefault();if(!editing|
     // Keep the completion status and its ordering when editing dates or details.
     const record={...prior,...values,id:prior?.id??uid()};
     if(kind==='task'){
+      if(!setTaskExpense(record,values.amount,values.currency))return;
       record.done=!!prior?.done;
       record.parentId=prior?.parentId||parentId||null;
     }

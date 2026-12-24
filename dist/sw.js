@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v36-pointer-focus';
+const CACHE_NAME = 'travel-plan-shell-v37-task-expenses';
 const SHELL = [
   './',
   './index.html',

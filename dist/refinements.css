@@ -133,6 +133,16 @@ main.wrap{padding-bottom:42px}
 .task-main{min-width:0;flex:1}
 .task-main strong{display:block;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .task-main small{display:block;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.task-amount{display:block;margin-top:3px;color:var(--lake);font-size:12px;line-height:1.4;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fields.task-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.task-fields .field label{font-size:12px}
+.task-fields .field select{
+  height:44px;appearance:none;-webkit-appearance:none;padding:0 26px 0 10px;
+  background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23487575' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center/16px;
+}
+@media(max-width:360px){
+  .fields.task-fields{grid-template-columns:minmax(0,1fr) minmax(128px,1fr);column-gap:8px}
+}
 .task-count{flex:none;color:var(--muted);font-size:11px;white-space:nowrap}
 .task-actions,.notice-actions{display:flex;align-items:center;gap:2px;flex:none}
 .task-actions .icon-button,.notice-actions .icon-button{width:32px;height:32px;padding:6px}
