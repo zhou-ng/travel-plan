@@ -94,6 +94,7 @@ if(!sharedTripId&&!Array.isArray(state.sectionOrder)){
   }catch{}
 }
 const placeOrder=setupPlaceOrder();
+const spending=setupSpending();
 function interactionBusy(){return sectionOrder.busy()||placeOrder.busy()}
 const uiState=loadUiState(),collapsedTaskIds=new Set(uiState.collapsedTaskIds);
 // The creator keeps the local preferences when the draft first gets a share link.
@@ -334,13 +335,6 @@ async function loadSharedTrip(discard=false){
     }else{$('#shareLoadMessage').textContent=`无法打开分享行程：${error.message}。请先联网打开一次，再使用离线查看。`;$('#retryShareLoad').hidden=false}
   }
 }
-function totals(list){
-  const sums={NZD:0,CNY:0};
-  for(const {currency,cents} of list){
-    if((currency==='NZD'||currency==='CNY')&&Number.isSafeInteger(cents))sums[currency]+=cents;
-  }
-  return sums;
-}
 function totalsText(t){return [t.NZD?money(t.NZD,'NZD'):'',t.CNY?money(t.CNY,'CNY'):''].filter(Boolean).join(' · ')||'暂无消费'}
 function actionButtons(kind,id){return`<button class="icon-button" data-kind="${kind}" data-action="edit" data-id="${esc(id)}" aria-label="编辑">${icon('edit')}</button><button class="icon-button danger" data-kind="${kind}" data-action="delete" data-id="${esc(id)}" aria-label="删除">${icon('trash')}</button>`}
 function flightMoment(label,date,time){return`<div class="flight-moment"><span class="flight-moment-label">${label}</span><strong><span>${date?dateLabel(date):'日期待填'}</span><span>${esc(time||'时间待填')}</span></strong></div>`}
@@ -541,7 +535,7 @@ function render(){
   $('#tripTitle').title=$('#tripTitle').textContent=state.trip.title||'旅行计划';
   $('#tripDates').textContent=state.trip.start&&state.trip.end?`${dateLabel(state.trip.start)} — ${dateLabel(state.trip.end)}`:state.trip.start||state.trip.end?`${state.trip.start?dateLabel(state.trip.start):'未设置'} — ${state.trip.end?dateLabel(state.trip.end):'未设置'}`:'未设置';
   $('#tripDestination').title=$('#tripDestination').textContent=state.trip.destination||'未设置';
-  $('#totalSummary').textContent=totalsText(totals([...state.expenses,...state.tasks]));
+  spending.update(totals([...state.expenses,...state.tasks]));
   const flights=cardsByCompletion(state.flights);
   $('#flightList').innerHTML=flights.length?flights.map(flightHtml).join(''):`<div class="empty">暂无出行安排</div>`;
   renderDayList(cardsByCompletion(state.days,true).map(dayHtml).join(''));

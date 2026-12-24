@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v37-task-expenses';
+const CACHE_NAME = 'travel-plan-shell-v38-spending-currency';
 const SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   './app.js',
   './expenses.css',
   './expenses.js',
+  './spending.js',
   './map-data.js',
   './map-layer.js',
   './place-search.js',

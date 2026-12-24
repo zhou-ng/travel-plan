@@ -25,6 +25,7 @@
   <script src="place-search.js" defer></script>
   <script src="place-editor.js" defer></script>
   <script src="expenses.js" defer></script>
+  <script src="spending.js" defer></script>
   <script src="weather.js" defer></script>
   <script src="section-order.js" defer></script>
   <script src="merge.js" defer></script>
@@ -78,7 +79,11 @@
 <main class="wrap" id="top">
   <div class="offline-notice" id="offlineNotice" role="status" aria-live="polite" hidden><div><strong id="offlineTitle">离线查看</strong><span id="offlineNoticeText"></span></div><button type="button" id="retryOffline">重试连接</button></div>
   <section class="hero">
-    <div class="hero-copy"><h1 id="tripTitle">旅行计划</h1><div class="hero-actions"><button class="button light" data-kind="trip" data-action="edit" aria-label="编辑旅行信息"><svg><use href="#i-edit"/></svg><span class="action-long">编辑旅行信息</span><span class="action-short" aria-hidden="true">编辑</span></button><a class="button outline-light" href="#days" aria-label="查看每日行程"><svg><use href="#i-calendar"/></svg><span class="action-long">查看每日行程</span><span class="action-short" aria-hidden="true">行程</span></a><button class="button outline-light" type="button" id="shareButton" aria-label="分享行程"><svg><use href="#i-share"/></svg><span class="action-long">分享行程</span><span class="action-short" aria-hidden="true">分享</span></button></div><div class="hero-facts"><div><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>旅行日期</span><strong id="tripDates"></strong></div><div><svg aria-hidden="true"><use href="#i-pin"/></svg><span>目的地</span><strong id="tripDestination"></strong></div><div><svg aria-hidden="true"><use href="#i-wallet"/></svg><span>已记支出</span><strong id="totalSummary"></strong></div></div><p class="share-sync-status" id="shareSyncStatus" role="status" aria-live="polite" hidden></p></div>
+    <div class="hero-copy"><h1 id="tripTitle">旅行计划</h1><div class="hero-actions"><button class="button light" data-kind="trip" data-action="edit" aria-label="编辑旅行信息"><svg><use href="#i-edit"/></svg><span class="action-long">编辑旅行信息</span><span class="action-short" aria-hidden="true">编辑</span></button><a class="button outline-light" href="#days" aria-label="查看每日行程"><svg><use href="#i-calendar"/></svg><span class="action-long">查看每日行程</span><span class="action-short" aria-hidden="true">行程</span></a><button class="button outline-light" type="button" id="shareButton" aria-label="分享行程"><svg><use href="#i-share"/></svg><span class="action-long">分享行程</span><span class="action-short" aria-hidden="true">分享</span></button></div><div class="hero-facts"><div><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>旅行日期</span><strong id="tripDates"></strong></div><div><svg aria-hidden="true"><use href="#i-pin"/></svg><span>目的地</span><strong id="tripDestination"></strong></div><button id="spendingButton" type="button" aria-haspopup="dialog" aria-controls="spendingDialog">
+      <svg aria-hidden="true"><use href="#i-wallet"/></svg>
+      <span>已记支出 <b id="spendingCode"></b><svg aria-hidden="true"><use href="#i-chevron"/></svg></span>
+      <strong id="totalSummary" aria-live="polite"></strong>
+    </button></div><p class="share-sync-status" id="shareSyncStatus" role="status" aria-live="polite" hidden></p></div>
   </section>
 
   <section class="section" id="flights" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="flights" aria-expanded="false" aria-controls="flightList"><span>出行方式</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="flight" data-action="add"><svg><use href="#i-plus"/></svg>添加出行</button></div><div hidden id="flightList" class="flight-grid"></div></section>
@@ -115,6 +120,28 @@
   </form>
 </dialog>
 <dialog id="installHelp" aria-labelledby="installTitle"><form method="dialog" class="editor"><h3 id="installTitle">添加到桌面</h3><p id="installSteps"></p><div class="editor-actions"><button class="button primary">知道了</button></div></form></dialog>
+<dialog id="spendingDialog" aria-labelledby="spendingTitle">
+  <form id="spendingForm" class="share-dialog">
+    <div class="editor-head">
+      <h3 id="spendingTitle">支出显示币种</h3>
+      <button class="editor-close" id="closeSpending" type="button" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="currency-options" role="group" aria-label="显示币种">
+      <button type="button" data-currency="CNY">人民币 CNY</button>
+      <button type="button" data-currency="NZD">纽币 NZD</button>
+    </div>
+    <div class="spending-preview">已记支出<strong id="spendingPreview" aria-live="polite"></strong></div>
+    <div class="rate-row">
+      <div><strong id="rateLabel"></strong><small id="rateSource"></small></div>
+      <button type="button" id="toggleRate" class="add-small"></button>
+    </div>
+    <div class="field" id="manualRateField" hidden>
+      <label for="manualRate">1 纽币可兑换的人民币金额</label>
+      <input type="text" inputmode="decimal" autocomplete="off" id="manualRate">
+    </div>
+    <div class="editor-actions"><button class="button subtle" type="button" id="cancelSpending">取消</button><button class="button primary" type="submit">保存</button></div>
+  </form>
+</dialog>
 <dialog id="editor" aria-labelledby="editorTitle"><form id="editorForm" class="editor"><div class="editor-head"><h3 id="editorTitle"></h3><button type="button" class="editor-close" id="closeEditor" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div><div id="editorFields" class="fields"></div><div class="editor-actions"><button type="button" class="button subtle" id="cancelEditor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>
 <dialog id="placeMenu" aria-labelledby="placeMenuTitle">
   <div class="editor-head"><h3 id="placeMenuTitle"></h3><button type="button" class="editor-close" aria-label="关闭地点操作"><svg><use href="#i-close"/></svg></button></div>

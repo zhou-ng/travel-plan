@@ -58,3 +58,37 @@ body:not(.is-readonly) :is(.expense-head,.expense-row){
 @media(max-width:390px){
   body:not(.is-readonly) .expense-row{grid-template-columns:48px minmax(0,1fr) 90px;row-gap:2px}
 }
+
+/* Keep the total aligned with the other two facts and make the whole cell tappable. */
+#spendingButton{position:relative;background:none;border:0;padding:0;text-align:left;color:white;align-self:start}
+#spendingButton::after{content:"";position:absolute;inset:-6px -3px;border-radius:8px}
+#spendingButton:active::after{background:#ffffff14}
+#spendingButton:focus-visible{outline:2px solid white;outline-offset:3px}
+#spendingButton>span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#spendingButton b{font-size:.95em;color:#fff}
+#spendingButton span svg{display:block;width:13px;height:13px;stroke-width:2.5}
+#totalSummary{font-variant-numeric:tabular-nums}
+#spendingDialog{width:min(398px,calc(100vw - 30px));color:var(--ink)}
+#spendingDialog [hidden]{display:none}
+.currency-options{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#eff5f2;border-radius:12px;padding:4px}
+.currency-options button{min-height:44px;font-size:14px;font-weight:700;color:var(--deep);background:none;border:0;border-radius:9px}
+.currency-options button[aria-pressed=true]{color:white;background:var(--lake)}
+.spending-preview{color:var(--muted);font-size:12px;margin:20px 0 16px}
+.spending-preview strong{display:block;font-size:26px;line-height:1.35;color:var(--deep);margin-top:3px;overflow-wrap:anywhere}
+.rate-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:14px;font-size:13px}
+.rate-row small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.rate-row button{flex:none}
+#manualRateField{margin-top:14px}
+#manualRate{min-height:44px;font-size:16px}
+#spendingForm .editor-actions{margin-top:20px}
+#spendingForm .button{min-height:44px;min-width:72px;font-size:14px}
+@media(max-width:580px){
+  .hero-facts{grid-template-columns:1.2fr .85fr 1.15fr}
+  #spendingButton>span{gap:3px}
+  #totalSummary{font-size:clamp(11px,3vw,12px)}
+}
+@media(max-width:360px){
+  #spendingButton b{display:none}
+  .hero-copy{padding-inline:15px}
+  .hero-facts{gap:4px}
+}
