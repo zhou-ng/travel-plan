@@ -121,23 +121,25 @@
 </dialog>
 <dialog id="installHelp" aria-labelledby="installTitle"><form method="dialog" class="editor"><h3 id="installTitle">添加到桌面</h3><p id="installSteps"></p><div class="editor-actions"><button class="button primary">知道了</button></div></form></dialog>
 <dialog id="spendingDialog" aria-labelledby="spendingTitle">
-  <form id="spendingForm" class="share-dialog">
+  <form id="spendingForm" class="editor">
     <div class="editor-head">
       <h3 id="spendingTitle">支出显示币种</h3>
       <button class="editor-close" id="closeSpending" type="button" aria-label="关闭弹窗"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-    <div class="currency-options" role="group" aria-label="显示币种">
-      <button type="button" data-currency="CNY">人民币 CNY</button>
-      <button type="button" data-currency="NZD">纽币 NZD</button>
-    </div>
-    <div class="spending-preview">已记支出<strong id="spendingPreview" aria-live="polite"></strong></div>
-    <div class="rate-row">
-      <div><strong id="rateLabel"></strong><small id="rateSource"></small></div>
-      <button type="button" id="toggleRate" class="add-small"></button>
-    </div>
-    <div class="field" id="manualRateField" hidden>
-      <label for="manualRate">1 纽币可兑换的人民币金额</label>
-      <input type="text" inputmode="decimal" autocomplete="off" id="manualRate">
+    <div id="spendingFields">
+      <div class="currency-options" role="group" aria-label="显示币种">
+        <button type="button" data-currency="CNY">人民币 CNY</button>
+        <button type="button" data-currency="NZD">纽币 NZD</button>
+      </div>
+      <div class="spending-preview">已记支出<strong id="spendingPreview" aria-live="polite"></strong></div>
+      <div class="rate-row">
+        <div><strong id="rateLabel"></strong><small id="rateSource"></small></div>
+        <button type="button" id="toggleRate" class="add-small"></button>
+      </div>
+      <div class="field" id="manualRateField" hidden>
+        <label for="manualRate">1 纽币可兑换的人民币金额</label>
+        <input type="text" inputmode="decimal" autocomplete="off" id="manualRate">
+      </div>
     </div>
     <div class="editor-actions"><button class="button subtle" type="button" id="cancelSpending">取消</button><button class="button primary" type="submit">保存</button></div>
   </form>

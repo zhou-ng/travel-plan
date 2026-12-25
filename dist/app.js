@@ -598,7 +598,7 @@ function openEditor(kind,action,id=null,dayId=null,parentId=null){
     $('#editorFields').innerHTML=`<div class="flight-editor-route">${transportField(item)}${flightField('from')}${flightField('to')}</div><div class="flight-editor-times"><fieldset class="flight-editor-leg"><legend>出发</legend><div class="flight-editor-date-time">${flightField('date','日期')}${flightField('departure','时间')}</div></fieldset><fieldset class="flight-editor-leg"><legend>抵达</legend><div class="flight-editor-date-time">${flightField('arrivalDate','日期')}${flightField('arrival','时间')}</div></fieldset></div>${flightField('note')}`;
   }else{
     $('#editorFields').classList.remove('flight-editor-fields');
-    const defaults={category:'餐饮',currency:kind==='task'?'CNY':'NZD'};
+    const defaults={category:'餐饮',currency:'NZD'};
     $('#editorFields').innerHTML=kind==='booking'?bookingFields(item):schemas[kind].fields.map(field=>{
       const key=field[0];
       const value=key==='amount'&&item?.cents?(item.cents/100).toFixed(2):item?.[key]??defaults[key]??'';

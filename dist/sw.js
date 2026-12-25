@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v38-spending-currency';
+const CACHE_NAME = 'travel-plan-shell-v39-currency-editor';
 const SHELL = [
   './',
   './index.html',

@@ -68,20 +68,17 @@ body:not(.is-readonly) :is(.expense-head,.expense-row){
 #spendingButton b{font-size:.95em;color:#fff}
 #spendingButton span svg{display:block;width:13px;height:13px;stroke-width:2.5}
 #totalSummary{font-variant-numeric:tabular-nums}
-#spendingDialog{width:min(398px,calc(100vw - 30px));color:var(--ink)}
 #spendingDialog [hidden]{display:none}
 .currency-options{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#eff5f2;border-radius:12px;padding:4px}
 .currency-options button{min-height:44px;font-size:14px;font-weight:700;color:var(--deep);background:none;border:0;border-radius:9px}
 .currency-options button[aria-pressed=true]{color:white;background:var(--lake)}
-.spending-preview{color:var(--muted);font-size:12px;margin:20px 0 16px}
-.spending-preview strong{display:block;font-size:26px;line-height:1.35;color:var(--deep);margin-top:3px;overflow-wrap:anywhere}
-.rate-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:14px;font-size:13px}
+.spending-preview{color:#546e6b;font-weight:700;font-size:12px;margin:16px 0 14px}
+.spending-preview strong{display:block;font-size:23px;font-variant-numeric:tabular-nums;line-height:1.35;color:var(--deep);margin-top:3px;overflow-wrap:anywhere}
+.rate-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f8faf7;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
 .rate-row small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
 .rate-row button{flex:none}
 #manualRateField{margin-top:14px}
 #manualRate{min-height:44px;font-size:16px}
-#spendingForm .editor-actions{margin-top:20px}
-#spendingForm .button{min-height:44px;min-width:72px;font-size:14px}
 @media(max-width:580px){
   .hero-facts{grid-template-columns:1.2fr .85fr 1.15fr}
   #spendingButton>span{gap:3px}
