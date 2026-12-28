@@ -9,7 +9,7 @@ function setupRentalMap(){
   function popup(feature){
     const p=feature.properties;
     return '<div class="map-popup rental-popup"><strong>'+esc(p.name)+'</strong><small>'+
-      (p.kind==='check'?'官网补充 · 范围待核实':p.approx?'单据禁行 · 示意范围':'单据禁行')+
+      (p.kind==='check'?'官网补充 · 禁行路段待确认':p.approx?'单据禁行 · 区域示意':'单据禁行')+
       '</small><p>'+esc(p.note)+'</p></div>';
   }
   function buildLayer(){
@@ -53,7 +53,7 @@ function setupRentalMap(){
     $('#rentalDone').textContent=active()?'完成':'关闭';
     $('#rentalList').innerHTML=RENTAL_RESTRICTIONS.features.map(f=>{
       const p=f.properties;
-      return '<button class="rental-row" type="button" data-rental-focus="'+p.id+'"><span class="restriction-line '+(p.kind==='check'?'check':'')+'"></span><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.island==='south'?'南岛':'北岛')+' · '+(p.kind==='check'?'范围待核实':p.approx?'示意范围':p.kind==='area'?'区域':'道路')+'</small></span>'+icon('chevron')+'</button>';
+      return '<button class="rental-row" type="button" data-rental-focus="'+p.id+'"><span class="restriction-line '+(p.kind==='check'?'check':'')+'"></span><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.island==='south'?'南岛':'北岛')+' · '+(p.kind==='check'?'禁行路段待确认':p.approx?'区域示意':p.kind==='area'?'区域':'道路')+'</small></span>'+icon('chevron')+'</button>';
     }).join('');
   }
   $('#rentalButton').onclick=$('#rentalDetails').onclick=()=>{updateDialog();dialog.showModal();$('#closeRental').focus({preventScroll:true})};

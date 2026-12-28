@@ -59,3 +59,29 @@ test('saved routes survive offline and renaming, invalidate only when ordered co
   assert.equal(trip.days[0].drive.pending,true);
   assert.equal(trip.days[0].drive.legs,undefined);
 });
+
+function polyline6(points){
+  let previous=[0,0],encoded='';
+  for(const point of points){
+    point.forEach((coordinate,index)=>{
+      let delta=Math.round(coordinate*1e6)-previous[index];
+      previous[index]+=delta;
+      let value=delta<0?~(delta<<1):delta<<1;
+      while(value>=32){encoded+=String.fromCharCode((32|(value&31))+63);value>>>=5}
+      encoded+=String.fromCharCode(value+63);
+    });
+  }
+  return encoded;
+}
+test('a calculated road shape can be saved and read only for its ordered stops',()=>{
+  const {api}=browser();
+  const shape=polyline6([[-43.5321,172.6362],[-43.2,172.8],[-42.4,173.68]]);
+  const response={routes:[{geometry:shape}]};
+  assert.equal(api.readGeometry(response),shape);
+  const stored={key:api.keyFor(stops),savedAt:Date.now(),legs:[[179877,9428]],geometry:shape};
+  assert.deepEqual(Array.from(api.routeCoordinates(stored,stops),point=>Array.from(point)),
+    [[-43.5321,172.6362],[-43.2,172.8],[-42.4,173.68]]);
+  assert.equal(api.routeCoordinates(stored,[...stops].reverse()),null);
+  assert.equal(api.routeCoordinates({...stored,geometry:shape.slice(0,-1)},stops),null);
+  assert.equal(api.readGeometry({routes:[{geometry:'broken'}]}),null);
+});

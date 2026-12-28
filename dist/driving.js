@@ -20,6 +20,38 @@ window.tripDriving=(()=>{
     if(!legs.every(l=>Number.isFinite(l.distance)&&Number.isFinite(l.duration)&&l.distance>=0&&l.duration>=0))return null;
     return legs.map(l=>[l.distance,l.duration]);
   }
+  function decodeGeometry(encoded){
+    if(typeof encoded!=='string'||!encoded||encoded.length>50000)return null;
+    const points=[];
+    let lat=0,lng=0,index=0;
+    while(index<encoded.length){
+      const values=[];
+      for(let coordinate=0;coordinate<2;coordinate++){
+        let value=0,shift=0,byte;
+        do{
+          if(index>=encoded.length||shift>30)return null;
+          byte=encoded.charCodeAt(index++)-63;
+          if(byte<0||byte>63)return null;
+          value|=(byte&31)<<shift;
+          shift+=5;
+        }while(byte>=32);
+        values.push(value&1?~(value>>1):value>>1);
+      }
+      lat+=values[0];lng+=values[1];
+      const point=[lat/1e6,lng/1e6];
+      if(Math.abs(point[0])>90||Math.abs(point[1])>180||points.length>=8000)return null;
+      points.push(point);
+    }
+    return points.length>=2?points:null;
+  }
+  function readGeometry(data){
+    const geometry=data?.routes?.[0]?.geometry;
+    return decodeGeometry(geometry)?geometry:null;
+  }
+  function routeCoordinates(result,places){
+    if(!matches(result,keyFor(places),places.length))return null;
+    return decodeGeometry(result.geometry);
+  }
   function metric([meters,seconds]){
     const m=seconds>0?Math.max(1,Math.round(seconds/60)):0,h=Math.floor(m/60);
     const distance=meters>0&&meters<100?'<0.1':String(Math.round(meters/100)/10);
@@ -43,6 +75,7 @@ window.tripDriving=(()=>{
     if(!day||editingLocked()||!matches(result,keyFor(places),places.length))return;
     day.drive=result;
     save(false);
+    window.dispatchEvent(new Event('trip-drive-updated'));
   }
   async function request(id,key,count){
     pending=key;
@@ -50,13 +83,14 @@ window.tripDriving=(()=>{
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
-      const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+key+'?overview=false&steps=false',{
+      const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+key+'?overview=simplified&geometries=polyline6&steps=false',{
         signal:controller.signal,credentials:'omit',referrerPolicy:'origin'
       });
       if(!response.ok)throw new Error();
-      const legs=readRoute(await response.json(),count);
+      const data=await response.json(),legs=readRoute(data,count);
       if(!legs){errors.set(key,'无法匹配公路，请检查地点');return}
-      persist(id,{key,savedAt:Date.now(),legs});
+      const geometry=readGeometry(data);
+      persist(id,{key,savedAt:Date.now(),legs,...(geometry?{geometry}:{})});
     }catch{errors.set(key,'路线服务暂不可用')}
     finally{clearTimeout(timeout);forced.delete(id);pending='';refresh()}
   }
@@ -115,5 +149,5 @@ window.tripDriving=(()=>{
   }
   window.addEventListener('online',()=>{errors.clear();refresh()});
   window.addEventListener('offline',()=>{forced.clear();refresh()});
-  return {refresh,keyFor,readRoute,metric,matches,invalidate};
+  return {refresh,keyFor,readRoute,readGeometry,routeCoordinates,metric,matches,invalidate};
 })();

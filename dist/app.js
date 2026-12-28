@@ -475,9 +475,9 @@ function locateEmptyMap(){
   }catch{failed()}
 }
 locateButton.addEventListener('click',locateEmptyMap);
-function renderMap(forceFit=false){
+function renderMap(forceFit=false,preserveView=false){
   if(mapZooming){
-    mapInstance.once('zoomend',()=>renderMap(forceFit));
+    mapInstance.once('zoomend',()=>renderMap(forceFit,preserveView));
     return;
   }
   const points=orderedPlaces();
@@ -486,6 +486,8 @@ function renderMap(forceFit=false){
   $('#mapCount').textContent=mapFocusDayId?`${activePoints.length} / ${points.length} 个地点`:`${points.length} 个地点`;
   const toolbar=$('#mapToolbar'),filters=$('#mapDayFilters');
   toolbar.hidden=!points.length||!window.L;
+  $('#mapRouteBar').hidden=points.length<2||!window.L;
+  $('#mapRoadVisible').checked=window.tripRouteMap.isVisible();
   toolbar.querySelector('[data-map-focus=""]').setAttribute('aria-pressed',String(!mapFocusDayId));
   const priorScroll=filters.scrollLeft;
   const dayGroups=state.days.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(day=>({day,count:points.filter(point=>point.day.id===day.id).length})).filter(group=>group.count);
@@ -501,7 +503,9 @@ function renderMap(forceFit=false){
     mapLayer=L.layerGroup().addTo(mapInstance);
   }
   rentalMap.render(mapInstance);
-  const signature=JSON.stringify([mapFocusDayId,state.trip.rentalRestrictions,points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng])]);
+  const signature=JSON.stringify([mapFocusDayId,state.trip.rentalRestrictions,window.tripRouteMap.isVisible(),editingLocked(),
+    points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng]),
+    dayGroups.map(({day})=>[day.id,day.drive?.key,day.drive?.geometry])]);
   if(signature===lastRouteSignature){if(forceFit)fitMapPoints(activePoints);return}
   lastRouteSignature=signature;
   locationAttempt++;
@@ -509,29 +513,41 @@ function renderMap(forceFit=false){
   mapLayer.clearLayers();mapRouteLayer.clearLayers();
   $('#mapEmpty').hidden=true;
   if(!points.length){
+    $('#mapRouteCaution').hidden=true;
     mapInstance.setView([-44,169.5],6,{animate:false});
     if(rentalMap.active())rentalMap.fit('south');
     else locateEmptyMap();
     return;
   }
   const coordinates=points.map(({place})=>[Number(place.lat),Number(place.lng)]);
-  if(coordinates.length>1){
-    L.polyline(coordinates,{color:mapFocusDayId?'#8ca3a0':'#fffefa',weight:mapFocusDayId?3:8,opacity:mapFocusDayId?0.65:0.95,dashArray:mapFocusDayId?'7 8':null,interactive:false}).addTo(mapRouteLayer);
-    if(!mapFocusDayId)L.polyline(coordinates,{color:'#b2544c',weight:4,opacity:.95,interactive:false}).addTo(mapRouteLayer);
-  }
-  if(mapFocusDayId&&activePoints.length>1){
-    const selected=activePoints.map(({place})=>[Number(place.lat),Number(place.lng)]);
-    L.polyline(selected,{color:'#fffefa',weight:8,opacity:.95,interactive:false}).addTo(mapRouteLayer);
-    L.polyline(selected,{color:'#b2544c',weight:4,opacity:.98,interactive:false}).addTo(mapRouteLayer);
-  }
+  const routedDays=window.tripRouteMap.draw(mapRouteLayer,points,mapFocusDayId);
+  $('#mapRouteLegend').textContent=routedDays?'实线为计算道路 · 虚线为地点示意':'虚线为地点示意';
+  const missingDays=window.tripRouteMap.isVisible()&&!editingLocked()?dayGroups.filter(({day,count})=>
+    count>1&&!window.tripDriving.routeCoordinates(day.drive,points.filter(point=>point.day.id===day.id).map(point=>point.place))):[];
+  const missingDay=missingDays.find(({day})=>day.id===mapFocusDayId)||missingDays[0];
+  $('#mapRouteHelp').hidden=!missingDay;
+  $('#mapRouteHelp').dataset.dayId=missingDay?.day.id||'';
+  $('#mapRouteCaution').hidden=!routedDays||!rentalMap.active();
   points.forEach(({day,place},index)=>{
     const muted=mapFocusDayId&&day.id!==mapFocusDayId;
     const markerIcon=L.divIcon({className:'map-marker-wrap',html:`<span class="map-marker${index===0?' start':''}${index===points.length-1?' end':''}${muted?' is-muted':''}${mapFocusDayId&&!muted?' is-focused':''}">${index+1}</span>`,iconSize:[30,30],iconAnchor:[15,15]});
     const googleUrl=navigationUrl(coordinates[index].join(','));
     L.marker(coordinates[index],{icon:markerIcon,opacity:muted?0.55:1,zIndexOffset:muted?-1000:0}).addTo(mapLayer).bindPopup(`<div class="map-popup"><strong title="${esc(place.name)}">${esc(place.name)}</strong><small>${esc(dateLabel(day.date))}</small><div class="map-popup-actions"><button type="button" class="map-day-link" data-map-day="${esc(day.id)}">当天行程</button><a class="map-google-link" href="${googleUrl}" target="_blank" rel="noopener noreferrer">Google 地图导航 ↗</a></div></div>`);
   });
-  fitMapPoints(activePoints);
+  if(!preserveView)fitMapPoints(activePoints);
 }
+$('#mapRoadVisible').addEventListener('change',event=>{
+  window.tripRouteMap.setVisible(event.target.checked);
+  renderMap(false,true);
+});
+$('#mapRouteHelp').addEventListener('click',()=>{
+  const day=state.days.find(item=>item.id===$('#mapRouteHelp').dataset.dayId);
+  if(!day)return;
+  uiState.dayExpansion[dayStateKey(day)]=true;
+  saveUiState();syncDayState();
+  document.getElementById('day-'+day.id)?.scrollIntoView({behavior:'smooth',block:'start'});
+});
+window.addEventListener('trip-drive-updated',()=>renderMap(false,true));
 function render(){
   if(!Array.isArray(state.bookings))state.bookings=[];
   sectionOrder.apply(state.sectionOrder);

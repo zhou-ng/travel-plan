@@ -142,7 +142,7 @@ dialog [aria-invalid=true]:not([type=date],[type=time]),.native-picker:has([aria
 #map .section-head{gap:10px;flex-wrap:wrap}
 #rentalButton{white-space:nowrap;flex:none}
 #rentalButton.rental-active{background:#fae9e4;color:#993e36}
-#rentalLegend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin:9px 2px 0}
+#rentalLegend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:11px;color:var(--muted);margin:9px 2px 0}
 #rentalLegend[hidden],#enableRental[hidden]{display:none}
 #rentalDetails{border:0;background:none;color:var(--lake);font-size:11px;min-height:36px;margin-left:auto;padding:4px 6px}
 .restriction-line{display:inline-block;flex:none;width:19px;height:4px;border-radius:2px;background:#9d3c73}
@@ -160,4 +160,12 @@ dialog [aria-invalid=true]:not([type=date],[type=time]),.native-picker:has([aria
 .rental-row small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
 .rental-row>svg{color:var(--lake);transform:rotate(-90deg);width:18px}
 .rental-popup p{font-size:12px;line-height:1.5;margin:9px 0 0}
+.map-route-bar{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;margin:-5px 2px 10px;color:var(--muted);font-size:11px}
+.map-route-bar[hidden],.map-route-caution[hidden]{display:none}
+.map-route-toggle{display:inline-flex;align-items:center;gap:6px;min-height:40px;white-space:nowrap;color:var(--deep);font-size:12px;font-weight:700;cursor:pointer}
+.map-route-toggle input{width:19px;height:19px;margin:0;accent-color:var(--lake);cursor:pointer}
+#mapRouteHelp{min-height:40px;padding:6px 8px;border:0;border-radius:8px;background:var(--pale);color:var(--lake);font-size:11px;font-weight:800;white-space:nowrap}
+#mapRouteHelp[hidden]{display:none}
+.map-route-caution{margin:6px 2px 0;color:#94503d;font-size:11px;line-height:1.4}
+@media(max-width:580px){.map-route-bar{flex-wrap:wrap}.map-route-toggle{margin-left:auto}#rentalDetails{margin-left:0}}
 @media(max-width:390px){#map .section-head{gap:5px}#mapCount{font-size:10px}#rentalButton{padding-inline:7px}}

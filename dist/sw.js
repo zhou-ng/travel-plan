@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v40-rental-restrictions';
+const CACHE_NAME = 'travel-plan-shell-v41-road-routes';
 const SHELL = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ const SHELL = [
   './icon-192.png',
   './icon-512.png',
   './driving.js',
+  './route-map.js',
   './place-directory.js',
   './cities.js',
   './weather.js',
