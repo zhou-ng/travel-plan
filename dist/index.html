@@ -22,6 +22,8 @@
   <script src="cities.js" defer></script>
   <script src="map-data.js" defer></script>
   <script src="map-layer.js" defer></script>
+  <script src="rental-data.js" defer></script>
+  <script src="rental-map.js" defer></script>
   <script src="place-search.js" defer></script>
   <script src="place-editor.js" defer></script>
   <script src="expenses.js" defer></script>
@@ -93,7 +95,7 @@
   <section class="section" id="notices" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="notices" aria-expanded="false" aria-controls="noticePanel"><span>注意事项</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="notice" data-action="add"><svg><use href="#i-plus"/></svg>添加提醒</button></div><div hidden id="noticePanel"><div id="noticeList" class="notice-list"></div></div></section>
 
   <section class="section" id="map">
-    <div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span></div>
+    <div class="section-head"><h2>行程地图</h2><button type="button" class="add-small" id="rentalButton" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-car"/></svg>租车禁行</button><span class="map-count" id="mapCount">0 个地点</span></div>
     <div class="map-toolbar" id="mapToolbar" hidden>
       <button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button>
       <div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div>
@@ -105,6 +107,7 @@
       </button>
       <div class="map-empty" id="mapEmpty" role="status" hidden></div>
     </div>
+    <div id="rentalLegend" hidden><span class="restriction-line"></span>单据禁行<span class="restriction-line check"></span>范围待核实<button type="button" id="rentalDetails">查看清单</button></div>
     <p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
   </section>
 
@@ -120,6 +123,21 @@
   </form>
 </dialog>
 <dialog id="installHelp" aria-labelledby="installTitle"><form method="dialog" class="editor"><h3 id="installTitle">添加到桌面</h3><p id="installSteps"></p><div class="editor-actions"><button class="button primary">知道了</button></div></form></dialog>
+<dialog id="rentalDialog" aria-labelledby="rentalTitle">
+  <form class="editor" id="rentalForm">
+    <div class="editor-head"><h3 id="rentalTitle">租车禁行</h3><button type="button" class="editor-close" id="closeRental" aria-label="关闭禁行清单"><svg><use href="#i-close"/></svg></button></div>
+    <div id="rentalFields">
+      <p class="rental-caption">Yes Rentals · 南岛禁行清单</p>
+      <p class="rental-explainer">紫线／色块为单据列出的道路或区域，橙线为官网补充、范围待核实的路段。虚线色块仅作范围示意。未着色不代表允许通行。</p>
+      <label class="rental-display"><input type="checkbox" id="rentalVisible" checked>显示地图标记</label>
+      <div class="rental-islands"><button type="button" class="add-small" data-rental-island="south">查看全部标记</button></div>
+      <div id="rentalList"></div>
+      <p class="rental-explainer">海滩、河床、四驱道，以及合同禁止的其他道路也需避开。道路开放与否不会改变租车合同限制。</p>
+      <p class="rental-sources">范围依据你的提车单。<a href="https://yesrentals.co.nz/terms-and-conditions" target="_blank" rel="noopener noreferrer">车行官网条款 ↗</a> · 道路及海滩几何 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
+    </div>
+    <div class="editor-actions"><button type="button" class="button subtle" id="rentalDone">关闭</button><button type="submit" class="button primary" id="enableRental">添加到计划</button></div>
+  </form>
+</dialog>
 <dialog id="spendingDialog" aria-labelledby="spendingTitle">
   <form id="spendingForm" class="editor">
     <div class="editor-head">

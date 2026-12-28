@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v39-currency-editor';
+const CACHE_NAME = 'travel-plan-shell-v40-rental-restrictions';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const SHELL = [
   './spending.js',
   './map-data.js',
   './map-layer.js',
+  './rental-data.js',
+  './rental-map.js',
   './place-search.js',
   './place-editor.js',
   './place-editor.css',

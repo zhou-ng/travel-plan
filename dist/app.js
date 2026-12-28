@@ -95,6 +95,7 @@ if(!sharedTripId&&!Array.isArray(state.sectionOrder)){
 }
 const placeOrder=setupPlaceOrder();
 const spending=setupSpending();
+const rentalMap=setupRentalMap();
 function interactionBusy(){return sectionOrder.busy()||placeOrder.busy()}
 const uiState=loadUiState(),collapsedTaskIds=new Set(uiState.collapsedTaskIds);
 // The creator keeps the local preferences when the draft first gets a share link.
@@ -499,7 +500,8 @@ function renderMap(forceFit=false){
     mapRouteLayer=L.layerGroup().addTo(mapInstance);
     mapLayer=L.layerGroup().addTo(mapInstance);
   }
-  const signature=JSON.stringify([mapFocusDayId,points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng])]);
+  rentalMap.render(mapInstance);
+  const signature=JSON.stringify([mapFocusDayId,state.trip.rentalRestrictions,points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng])]);
   if(signature===lastRouteSignature){if(forceFit)fitMapPoints(activePoints);return}
   lastRouteSignature=signature;
   locationAttempt++;
@@ -508,7 +510,8 @@ function renderMap(forceFit=false){
   $('#mapEmpty').hidden=true;
   if(!points.length){
     mapInstance.setView([-44,169.5],6,{animate:false});
-    locateEmptyMap();
+    if(rentalMap.active())rentalMap.fit('south');
+    else locateEmptyMap();
     return;
   }
   const coordinates=points.map(({place})=>[Number(place.lat),Number(place.lng)]);
@@ -702,7 +705,7 @@ $('#taskList').addEventListener('change',ev=>{
 });
 document.addEventListener('change',ev=>{if(ev.target.id==='field-category'){const custom=$('#field-customCategory');const show=ev.target.value==='__custom__';custom.hidden=!show;custom.required=show;if(show)custom.focus()}});
 $('#editorForm').addEventListener('submit',ev=>{ev.preventDefault();if(!editing||editingLocked())return;const{kind,action,id,dayId,parentId}=editing;const values=Object.fromEntries(new FormData(ev.target).entries());for(const k of Object.keys(values))if(typeof values[k]==='string')values[k]=values[k].trim();
-  if(kind==='trip'){if(values.end<values.start){fieldError('end','返程日期不能早于出发日期。');return}state.trip=values}
+  if(kind==='trip'){if(values.end<values.start){fieldError('end','返程日期不能早于出发日期。');return}state.trip={...state.trip,...values}}
   else if(kind==='flight'){
     if(action==='edit'){
       const flight=state.flights.find(f=>f.id===id);
