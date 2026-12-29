@@ -96,6 +96,7 @@ if(!sharedTripId&&!Array.isArray(state.sectionOrder)){
 const placeOrder=setupPlaceOrder();
 const spending=setupSpending();
 const rentalMap=setupRentalMap();
+const attractionsMap=setupAttractionsMap();
 function interactionBusy(){return sectionOrder.busy()||placeOrder.busy()}
 const uiState=loadUiState(),collapsedTaskIds=new Set(uiState.collapsedTaskIds);
 // The creator keeps the local preferences when the draft first gets a share link.
@@ -487,7 +488,8 @@ function renderMap(forceFit=false,preserveView=false){
   const toolbar=$('#mapToolbar'),filters=$('#mapDayFilters');
   toolbar.hidden=!points.length||!window.L;
   $('#mapRouteBar').hidden=points.length<2||!window.L;
-  $('#mapRoadVisible').checked=window.tripRouteMap.isVisible();
+  $('#mapRoadVisible').setAttribute('aria-pressed',String(window.tripRouteMap.isVisible()));
+  $('#mapOverviewVisible').setAttribute('aria-pressed',String(window.tripRouteMap.overviewVisible()));
   toolbar.querySelector('[data-map-focus=""]').setAttribute('aria-pressed',String(!mapFocusDayId));
   const priorScroll=filters.scrollLeft;
   const dayGroups=state.days.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(day=>({day,count:points.filter(point=>point.day.id===day.id).length})).filter(group=>group.count);
@@ -503,7 +505,8 @@ function renderMap(forceFit=false,preserveView=false){
     mapLayer=L.layerGroup().addTo(mapInstance);
   }
   rentalMap.render(mapInstance);
-  const signature=JSON.stringify([mapFocusDayId,state.trip.rentalRestrictions,window.tripRouteMap.isVisible(),editingLocked(),
+  attractionsMap.render(mapInstance);
+  const signature=JSON.stringify([mapFocusDayId,state.trip.rentalRestrictions,window.tripRouteMap.isVisible(),window.tripRouteMap.overviewVisible(),editingLocked(),
     points.map(({day,place})=>[day.date,place.id,place.name,place.lat,place.lng]),
     dayGroups.map(({day})=>[day.id,day.drive?.key,day.drive?.geometry])]);
   if(signature===lastRouteSignature){if(forceFit)fitMapPoints(activePoints);return}
@@ -513,7 +516,6 @@ function renderMap(forceFit=false,preserveView=false){
   mapLayer.clearLayers();mapRouteLayer.clearLayers();
   $('#mapEmpty').hidden=true;
   if(!points.length){
-    $('#mapRouteCaution').hidden=true;
     mapInstance.setView([-44,169.5],6,{animate:false});
     if(rentalMap.active())rentalMap.fit('south');
     else locateEmptyMap();
@@ -521,14 +523,13 @@ function renderMap(forceFit=false,preserveView=false){
   }
   const coordinates=points.map(({place})=>[Number(place.lat),Number(place.lng)]);
   const routedDays=window.tripRouteMap.draw(mapRouteLayer,points,mapFocusDayId);
-  $('#mapRouteLegend').textContent=routedDays?'实线为计算道路 · 虚线为地点示意':'虚线为地点示意';
   const missingDays=window.tripRouteMap.isVisible()&&!editingLocked()?dayGroups.filter(({day,count})=>
     count>1&&!window.tripDriving.routeCoordinates(day.drive,points.filter(point=>point.day.id===day.id).map(point=>point.place))):[];
   const missingDay=missingDays.find(({day})=>day.id===mapFocusDayId)||missingDays[0];
   $('#mapRouteHelp').hidden=!missingDay;
   $('#mapRouteHelp').dataset.dayId=missingDay?.day.id||'';
-  $('#mapRouteCaution').hidden=!routedDays||!rentalMap.active();
   points.forEach(({day,place},index)=>{
+    if(!window.tripRouteMap.overviewVisible()&&day.id!==mapFocusDayId)return;
     const muted=mapFocusDayId&&day.id!==mapFocusDayId;
     const markerIcon=L.divIcon({className:'map-marker-wrap',html:`<span class="map-marker${index===0?' start':''}${index===points.length-1?' end':''}${muted?' is-muted':''}${mapFocusDayId&&!muted?' is-focused':''}">${index+1}</span>`,iconSize:[30,30],iconAnchor:[15,15]});
     const googleUrl=navigationUrl(coordinates[index].join(','));
@@ -536,8 +537,12 @@ function renderMap(forceFit=false,preserveView=false){
   });
   if(!preserveView)fitMapPoints(activePoints);
 }
-$('#mapRoadVisible').addEventListener('change',event=>{
-  window.tripRouteMap.setVisible(event.target.checked);
+$('#mapRoadVisible').addEventListener('click',()=>{
+  window.tripRouteMap.setVisible(!window.tripRouteMap.isVisible());
+  renderMap(false,true);
+});
+$('#mapOverviewVisible').addEventListener('click',()=>{
+  window.tripRouteMap.setOverview(!window.tripRouteMap.overviewVisible());
   renderMap(false,true);
 });
 $('#mapRouteHelp').addEventListener('click',()=>{

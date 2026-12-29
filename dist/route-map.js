@@ -2,7 +2,14 @@
 window.tripRouteMap=(()=>{
   const preferenceKey='travel-plan-show-road-routes-v1';
   let showRoads=true;
+  const overviewKey='travel-plan-show-overview-v1';
+  let showOverview=true;
   try{showRoads=localStorage.getItem(preferenceKey)!=='false'}catch{}
+  try{showOverview=localStorage.getItem(overviewKey)!=='false'}catch{}
+  function setOverview(value){
+    showOverview=!!value;
+    try{localStorage.setItem(overviewKey,String(showOverview))}catch{}
+  }
   function setVisible(value){
     showRoads=!!value;
     try{localStorage.setItem(preferenceKey,String(showRoads))}catch{}
@@ -21,9 +28,10 @@ window.tripRouteMap=(()=>{
   }
   function draw(layer,points,focusDayId){
     layer.clearLayers();
-    if(points.length<2)return 0;
+    if(points.length<2||(!showRoads&&!showOverview&&!focusDayId))return 0;
     const groups=new Map();
     for(const point of points){
+      if(!showOverview&&focusDayId&&point.day.id!==focusDayId)continue;
       if(!groups.has(point.day.id))groups.set(point.day.id,[]);
       groups.get(point.day.id).push(point.place);
     }
@@ -34,24 +42,32 @@ window.tripRouteMap=(()=>{
       const coordinates=window.tripDriving.routeCoordinates(day.drive,places);
       if(coordinates)roads.set(id,coordinates);
     }
-    for(let i=0;i<points.length-1;i++){
+    for(let i=0;(showOverview||focusDayId)&&i<points.length-1;i++){
       const a=points[i],b=points[i+1],sameDay=a.day.id===b.day.id;
+      if(!showOverview&&(!sameDay||a.day.id!==focusDayId))continue;
       if(sameDay&&roads.has(a.day.id))continue;
       const focused=focusDayId&&sameDay&&a.day.id===focusDayId;
-      L.polyline(curve([Number(a.place.lat),Number(a.place.lng)],[Number(b.place.lat),Number(b.place.lng)]),{
-        color:focused?'#b2544c':'#78928c',weight:focused?3:2.5,opacity:focused?.86:.6,
-        dashArray:'2 8',lineCap:'round',interactive:false
+      const schematic=curve([Number(a.place.lat),Number(a.place.lng)],[Number(b.place.lat),Number(b.place.lng)]);
+      L.polyline(schematic,{color:'#fffefa',weight:6.5,opacity:.94,interactive:false}).addTo(layer);
+      L.polyline(schematic,{
+        color:focused?'#174d59':'#257782',weight:focused?3.5:3,opacity:focused?1:.92,
+        dashArray:'6 7',lineCap:'round',interactive:false
       }).addTo(layer);
     }
-    for(const [id,coordinates] of roads){
+    // Paint all casings first, then muted routes, then the selected day on top.
+    const ordered=[...roads].sort(([a],[b])=>Number(a===focusDayId)-Number(b===focusDayId));
+    for(const [id,coordinates] of ordered){
       const focused=!focusDayId||id===focusDayId;
-      if(focused)L.polyline(coordinates,{color:'#fffefa',weight:7,opacity:.94,interactive:false}).addTo(layer);
+      L.polyline(coordinates,{color:'#ffffff',weight:focused?8:6,opacity:focused?.98:.8,interactive:false}).addTo(layer);
+    }
+    for(const [id,coordinates] of ordered){
+      const focused=!focusDayId||id===focusDayId;
       L.polyline(coordinates,{
-        color:focused?'#b2544c':'#8ca3a0',weight:focused?4:2.5,
-        opacity:focused?.97:.52,interactive:false
+        color:focused?'#1769ed':'#789bca',weight:focused?4.5:3,
+        opacity:focused?1:.75,interactive:false
       }).addTo(layer);
     }
     return roads.size;
   }
-  return {draw,curve,setVisible,isVisible:()=>showRoads};
+  return {draw,curve,setVisible,isVisible:()=>showRoads,setOverview,overviewVisible:()=>showOverview};
 })();

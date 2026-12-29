@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v41-road-routes';
+const CACHE_NAME = 'travel-plan-shell-v50-curated-nearby';
 const SHELL = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const SHELL = [
   './map-layer.js',
   './rental-data.js',
   './rental-map.js',
+  './attractions-map.js',
+  './nearby-sights.js',
   './place-search.js',
   './place-editor.js',
   './place-editor.css',

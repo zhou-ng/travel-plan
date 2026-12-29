@@ -25,6 +25,8 @@
   <script src="map-layer.js" defer></script>
   <script src="rental-data.js" defer></script>
   <script src="rental-map.js" defer></script>
+  <script src="nearby-sights.js" defer></script>
+  <script src="attractions-map.js" defer></script>
   <script src="place-search.js" defer></script>
   <script src="place-editor.js" defer></script>
   <script src="expenses.js" defer></script>
@@ -96,16 +98,23 @@
   <section class="section" id="notices" data-collapsed="true"><div class="section-head"><h2><button class="section-toggle" type="button" data-toggle="notices" aria-expanded="false" aria-controls="noticePanel"><span>注意事项</span><span class="toggle-indicator"><svg><use href="#i-chevron"/></svg></span></button></h2><button class="button primary" data-kind="notice" data-action="add"><svg><use href="#i-plus"/></svg>添加提醒</button></div><div hidden id="noticePanel"><div id="noticeList" class="notice-list"></div></div></section>
 
   <section class="section" id="map">
-    <div class="section-head"><h2>行程地图</h2><button type="button" class="add-small" id="rentalButton" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-car"/></svg>租车禁行</button><span class="map-count" id="mapCount">0 个地点</span></div>
+    <div class="section-head"><h2>行程地图</h2><span class="map-count" id="mapCount">0 个地点</span></div>
     <div class="map-toolbar" id="mapToolbar" hidden>
       <button type="button" class="map-filter" data-map-focus="" aria-pressed="true">查看全程</button>
       <div class="map-day-filters" id="mapDayFilters" role="group" aria-label="按日期查看地点"></div>
     </div>
-    <div class="map-route-bar" id="mapRouteBar" hidden>
-      <span id="mapRouteLegend">虚线为地点示意</span>
-      <button type="button" id="mapRouteHelp" hidden>去计算自驾</button>
-      <label class="map-route-toggle"><input id="mapRoadVisible" type="checkbox" checked>显示自驾线路</label>
+    <div class="map-layer-tools">
+      <button type="button" class="add-small" id="mapOverviewVisible" aria-pressed="true" title="显示行程地点编号和示意连线"><svg aria-hidden="true"><use href="#i-map"/></svg>行程总览</button>
+      <button type="button" class="add-small" id="mapRoadVisible" aria-pressed="true"><svg aria-hidden="true"><use href="#i-route"/></svg>自驾线路</button>
+      <button type="button" class="add-small" id="rentalButton" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-car"/></svg>租车禁行</button>
+      <button type="button" class="add-small" id="attractionsButton" aria-pressed="false" aria-expanded="false" aria-controls="attractionsPanel"><svg aria-hidden="true"><use href="#i-pin"/></svg>探索周边</button>
     </div>
+    <div id="attractionsPanel" hidden>
+      <div id="nearbyFilters" role="group" aria-label="周边设施类别"></div>
+      <button id="nearbySearch" type="button" class="add-small">区域搜索</button>
+      <p id="nearbyStatus" role="status" aria-live="polite">放大地图后搜索周边。</p>
+    </div>
+    <div class="map-route-bar" id="mapRouteBar" hidden><button type="button" id="mapRouteHelp" hidden>去计算自驾</button></div>
     <div class="map-shell">
       <div id="mapCanvas" role="region" aria-label="行程地点地图"></div>
       <button type="button" id="mapLocate" aria-label="定位到当前位置" title="定位到当前位置" hidden>
@@ -114,7 +123,6 @@
       <div class="map-empty" id="mapEmpty" role="status" hidden></div>
     </div>
     <div id="rentalLegend" hidden><span class="restriction-line"></span>单据禁行<span class="restriction-line check"></span>禁行路段待确认<button type="button" id="rentalDetails">查看清单</button></div>
-    <p class="map-route-caution" id="mapRouteCaution" hidden>自驾线路未自动避开租车禁行路段。</p>
     <p class="map-credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
   </section>
 
@@ -134,7 +142,7 @@
   <form class="editor" id="rentalForm">
     <div class="editor-head"><h3 id="rentalTitle">租车禁行</h3><button type="button" class="editor-close" id="closeRental" aria-label="关闭禁行清单"><svg><use href="#i-close"/></svg></button></div>
     <div id="rentalFields">
-      <p class="rental-caption">Yes Rentals · 南岛禁行清单</p>
+      <p class="rental-caption">Yes Rentals · 南岛禁行清单（已核对官网）</p>
       <p class="rental-explainer">紫线为单据列出的禁行路段。橙线的道路位置已标出，但条款适用的具体路段仍需向车行确认。紫色虚线色块仅示意区域，边界不精确。未着色不代表允许通行。</p>
       <label class="rental-display"><input type="checkbox" id="rentalVisible" checked>显示地图标记</label>
       <div class="rental-islands"><button type="button" class="add-small" data-rental-island="south">查看全部标记</button></div>

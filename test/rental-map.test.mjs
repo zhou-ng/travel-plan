@@ -5,10 +5,10 @@ import {runInNewContext} from 'node:vm';
 const data=runInNewContext(readFileSync(new URL('../dist/rental-data.js',import.meta.url),'utf8')+'\nRENTAL_RESTRICTIONS');
 const merge=runInNewContext(readFileSync(new URL('../dist/merge.js',import.meta.url),'utf8')+'\nmergeTrip');
 test('rental map is limited to the South Island and separates the ambiguous Tasman road',()=>{
-  assert.equal(data.features.length,5);
+  assert.equal(data.features.length,7);
   for(const f of data.features)assert.equal(f.properties.island,'south');
   const ids=new Set(data.features.map(f=>f.properties.id));
-  assert.equal(ids.size,5);
+  assert.equal(ids.size,7);
   assert.equal(data.features.find(f=>f.properties.id==='tasman').properties.kind,'check');
   assert.equal(data.features.find(f=>f.properties.id==='deer').properties.approx,true);
 });
