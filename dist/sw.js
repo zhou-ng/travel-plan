@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-plan-shell-v50-curated-nearby';
+const CACHE_NAME = 'travel-plan-shell-v51-roads-default-off';
 const SHELL = [
   './',
   './index.html',

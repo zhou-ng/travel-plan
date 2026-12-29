@@ -9,6 +9,7 @@ function harness(){
   const L={polyline(points,options){return {addTo(){lines.push({points,options})}}}};
   const window={tripDriving:{routeCoordinates:day=>day?.geometry||null}};
   runInNewContext(script,{window,localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},L,Math,Number});
+  window.tripRouteMap.setVisible(true);
   const day={id:'d',drive:{geometry:[[-43.5,172.6],[-43.4,172.7],[-43.3,172.8]]}};
   const other={id:'next'};
   const points=[

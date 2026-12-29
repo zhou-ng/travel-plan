@@ -1,10 +1,10 @@
 // Road geometry is a saved driving estimate. Uncalculated links stay visibly schematic.
 window.tripRouteMap=(()=>{
   const preferenceKey='travel-plan-show-road-routes-v1';
-  let showRoads=true;
+  let showRoads=false;
   const overviewKey='travel-plan-show-overview-v1';
   let showOverview=true;
-  try{showRoads=localStorage.getItem(preferenceKey)!=='false'}catch{}
+  try{showRoads=localStorage.getItem(preferenceKey)==='true'}catch{}
   try{showOverview=localStorage.getItem(overviewKey)!=='false'}catch{}
   function setOverview(value){
     showOverview=!!value;
